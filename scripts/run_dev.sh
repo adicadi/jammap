@@ -106,10 +106,12 @@ if command -v ssh >/dev/null 2>&1; then
     TUNNEL_PID=$!
 
     (
-        for _ in $(seq 1 30); do
+        LAST_URL=""
+        while kill -0 "${TUNNEL_PID}" 2>/dev/null; do
             if [[ -f "${TUNNEL_LOG}" ]]; then
-                URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.(lhr\.life|localhost\.run)' "${TUNNEL_LOG}" 2>/dev/null | head -n 1 || true)"
-                if [[ -n "${URL}" ]]; then
+                URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.lhr\.life' "${TUNNEL_LOG}" 2>/dev/null | tail -n 1 || true)"
+                if [[ -n "${URL}" && "${URL}" != "${LAST_URL}" ]]; then
+                    LAST_URL="${URL}"
                     echo "${URL}" > "${PUBLIC_URL_FILE}"
                     echo ""
                     echo "========================================================================"
@@ -119,10 +121,9 @@ if command -v ssh >/dev/null 2>&1; then
                     echo "  (Connect Phone QR modal now auto-fills this URL automatically!)"
                     echo "========================================================================"
                     echo ""
-                    break
                 fi
             fi
-            sleep 1
+            sleep 2
         done
     ) &
     WATCHER_PID=$!
