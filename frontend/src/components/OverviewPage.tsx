@@ -259,14 +259,18 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           const r = node.classification === 'normal' ? 3.5 : 4.5;
 
           return (
-            <g key={node.device_id}>
+            <g
+              key={node.device_id}
+              className="rf-node-dot"
+              style={{ transform: `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)` }}
+            >
               <title>
                 {`${node.device_id} · ${CLASSIFICATION_LABEL[node.classification]} · C/N0 ${node.mean_cn0_dbhz.toFixed(1)} dB-Hz · AGC ${hasAgc ? `${formatSigned(node.agc_delta_db)} dB` : 'N/A'}`}
               </title>
               {isHw && (
                 <circle
-                  cx={cx}
-                  cy={cy}
+                  cx={0}
+                  cy={0}
                   r={r + 3.2}
                   fill="none"
                   stroke={p.fg}
@@ -274,8 +278,8 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
                 />
               )}
               <circle
-                cx={cx}
-                cy={cy}
+                cx={0}
+                cy={0}
                 r={r}
                 fill={hasAgc ? color : p.chrome}
                 fillOpacity={node.classification === 'normal' ? 0.85 : 0.96}
@@ -484,48 +488,50 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <span className="mono">{scenarioMeta.coordLabel}</span>
                 </div>
 
-                {state.emitters.length === 0 ? (
-                  <button
-                    type="button"
-                    className="console-emitter-row"
-                    onClick={() => onNavigate('/live')}
-                  >
-                    <span style={{ color: 'var(--fg-secondary)' }}>
-                      No active emitters in this sector — open live map to inspect or inject
-                    </span>
-                    <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
-                  </button>
-                ) : (
-                  state.emitters.slice(0, 3).map((em) => (
+                <div className="console-emitters-list">
+                  {state.emitters.length === 0 ? (
                     <button
-                      key={em.id}
                       type="button"
-                      className="console-emitter-row"
+                      className="console-emitter-row console-emitter-empty"
                       onClick={() => onNavigate('/live')}
                     >
-                      <div className="console-emitter-main">
-                        {em.threat_type === 'jamming' ? (
-                          <Radio size={16} strokeWidth={1.5} className="icon-muted" />
-                        ) : (
-                          <ShieldAlert size={16} strokeWidth={1.5} className="icon-muted" />
-                        )}
-                        <span className="mono console-emitter-id">{em.id}</span>
-                        <span className={`tag tag-${em.threat_type}`}>
-                          {THREAT_LABEL[em.threat_type]}
-                        </span>
-                        <span className="console-emitter-region">{em.region_label}</span>
-                      </div>
-
-                      <div className="console-emitter-meta">
-                        <span className="mono">±{formatDistance(em.cep_radius_m)}</span>
-                        {!em.aircraft_visible && (
-                          <span className="blind-flag">Missed by ADS-B</span>
-                        )}
-                        <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
-                      </div>
+                      <span className="console-emitter-region">
+                        No active emitters in this sector — open live map to inspect or inject
+                      </span>
+                      <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
                     </button>
-                  ))
-                )}
+                  ) : (
+                    state.emitters.slice(0, 3).map((em) => (
+                      <button
+                        key={em.id}
+                        type="button"
+                        className="console-emitter-row"
+                        onClick={() => onNavigate('/live')}
+                      >
+                        <div className="console-emitter-main">
+                          {em.threat_type === 'jamming' ? (
+                            <Radio size={16} strokeWidth={1.5} className="icon-muted" />
+                          ) : (
+                            <ShieldAlert size={16} strokeWidth={1.5} className="icon-muted" />
+                          )}
+                          <span className="mono console-emitter-id">{em.id}</span>
+                          <span className={`tag tag-${em.threat_type}`}>
+                            {THREAT_LABEL[em.threat_type]}
+                          </span>
+                          <span className="console-emitter-region">{em.region_label}</span>
+                        </div>
+
+                        <div className="console-emitter-meta">
+                          <span className="mono">±{formatDistance(em.cep_radius_m)}</span>
+                          {!em.aircraft_visible && (
+                            <span className="blind-flag">Missed by ADS-B</span>
+                          )}
+                          <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           </div>
