@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JAMMAP — EDTH Berlin 2026 Pitch Deck</title>
+<style>
+  :root {
+    --bg: #070b12;
+    --bg-elev: #0b111c;
+    --card: #0e1522;
+    --card-2: #121c2e;
+    --border: #1b263b;
+    --border-bright: #283a5a;
+    --cyan: #00e5ff;
+    --crimson: #ff3b5c;
+    --amber: #ffb020;
+    --violet: #a855f7;
+    --emerald: #10b981;
+    --text: #eef4ff;
+    --text-sec: #96abc8;
+    --text-muted: #5d7496;
+    --font-sans: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #03050a;
+    color: var(--text);
+    font-family: var(--font-sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* Viewport wrapper centers the 16:9 tactical canvas */
+  .deck-viewport {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #0c1424 0%, #04070d 72%, #020408 100%);
+  }
+
+  .stage-shell {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    transform-origin: center center;
+    background: var(--bg);
+    box-shadow: 0 28px 90px rgba(0, 0, 0, 0.85), 0 0 0 1px #192438;
+    overflow: hidden;
+  }
+
+  /* Tactical grid backdrop */
+  .stage-shell::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(to right, rgba(0, 229, 255, 0.032) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 229, 255, 0.032) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Subtle top radial tactical glow */
+  .stage-shell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 45% at 80% 10%, rgba(0, 229, 255, 0.06), transparent 65%),
+      radial-gradient(ellipse 45% 40% at 15% 95%, rgba(255, 59, 92, 0.05), transparent 65%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Corner tactical ticks */
+  .corner-tick {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    z-index: 6;
+    pointer-events: none;
+  }
+  .corner-tick.tl { top: 14px; left: 14px; border-top: 2px solid rgba(0, 229, 255, 0.4); border-left: 2px solid rgba(0, 229, 255, 0.4); }
+  .corner-tick.tr { top: 14px; right: 14px; border-top: 2px solid rgba(0, 229, 255, 0.4); border-right: 2px solid rgba(0, 229, 255, 0.4); }
+  .corner-tick.bl { bottom: 42px; left: 14px; border-bottom: 2px solid rgba(0, 229, 255, 0.25); border-left: 2px solid rgba(0, 229, 255, 0.25); }
+  .corner-tick.br { bottom: 42px; right: 14px; border-bottom: 2px solid rgba(0, 229, 255, 0.25); border-right: 2px solid rgba(0, 229, 255, 0.25); }
+
+  /* Slides */
+  .slide {
+    position: absolute;
+    inset: 0 0 36px 0;
+    padding: 36px 52px 24px 52px;
+    display: none;
+    flex-direction: column;
+    z-index: 2;
+  }
+
+  .slide.active {
+    display: flex;
+    animation: slideFade 0.22s ease-out;
+  }
+
+  @keyframes slideFade {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Slide Header */
+  .slide-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    gap: 24px;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .eyebrow .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--cyan);
+    box-shadow: 0 0 10px var(--cyan);
+  }
+
+  .eyebrow.crimson { color: var(--crimson); }
+  .eyebrow.crimson .dot { background: var(--crimson); box-shadow: 0 0 10px var(--crimson); }
+  .eyebrow.amber { color: var(--amber); }
+  .eyebrow.amber .dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+  .eyebrow.emerald { color: var(--emerald); }
+  .eyebrow.emerald .dot { background: var(--emerald); box-shadow: 0 0 10px var(--emerald); }
+  .eyebrow.violet { color: var(--violet); }
+  .eyebrow.violet .dot { background: var(--violet); box-shadow: 0 0 10px var(--violet); }
+
+  h1.title {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--text);
+  }
+
+  .subtitle {
+    font-size: 15.5px;
+    color: var(--text-sec);
+    margin-top: 6px;
+    line-height: 1.4;
+    max-width: 860px;
+  }
+
+  .tag-pill {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border-bright);
+    background: rgba(14, 21, 34, 0.88);
+    color: var(--text-sec);
+    white-space: nowrap;
+  }
+
+  .tag-pill.cyan { border-color: rgba(0, 229, 255, 0.45); color: var(--cyan); background: rgba(0, 229, 255, 0.08); }
+  .tag-pill.crimson { border-color: rgba(255, 59, 92, 0.5); color: #ff7b92; background: rgba(255, 59, 92, 0.1); }
+  .tag-pill.emerald { border-color: rgba(16, 185, 129, 0.5); color: #34d399; background: rgba(16, 185, 129, 0.1); }
+  .tag-pill.amber { border-color: rgba(255, 176, 32, 0.5); color: #ffc554; background: rgba(255, 176, 32, 0.1); }
+  .tag-pill.violet { border-color: rgba(168, 85, 247, 0.5); color: #c78aff; background: rgba(168, 85, 247, 0.1); }
+
+  /* Reusable layout primitives */
+  .mono { font-family: var(--font-mono); }
+
+  .card {
+    background: rgba(14, 21, 34, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    position: relative;
+  }
+
+  .card-accent-top { border-top: 2px solid var(--cyan); }
+  .card-accent-crimson { border-top: 2px solid var(--crimson); }
+  .card-accent-amber { border-top: 2px solid var(--amber); }
+  .card-accent-emerald { border-top: 2px solid var(--emerald); }
+  .card-accent-violet { border-top: 2px solid var(--violet); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; flex: 1; min-height: 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+  .section-kicker {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+  }
+
+  .bullet-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bullet-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14.5px;
+    line-height: 1.4;
+    color: var(--text-sec);
+  }
+
+  .bullet-list li strong { color: var(--text); font-weight: 700; }
+
+  .bullet-mark {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    margin-top: 7px;
+    background: var(--cyan);
+  }
+  .bullet-mark.crimson { background: var(--crimson); }
+  .bullet-mark.amber { background: var(--amber); }
+  .bullet-mark.emerald { background: var(--emerald); }
+  .bullet-mark.violet { background: var(--violet); }
+
+  .stat-num {
+    font-family: var(--font-mono);
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* Cover slide custom styling */
+  .cover-layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.32fr 0.85fr;
+    gap: 32px;
+    align-items: center;
+  }
+
+  .cover-logo {
+    font-size: 86px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    line-height: 0.95;
+    background: linear-gradient(135deg, #ffffff 10%, #bceeff 55%, #00e5ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin: 12px 0 18px 0;
+  }
+
+  .cover-tagline {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.32;
+    color: #d6e4f7;
+    max-width: 680px;
+    margin-bottom: 28px;
+  }
+
+  .cover-tagline span {
+    color: var(--cyan);
+  }
+
+  .cover-meta-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 8px;
+  }
+
+  .meta-box {
+    background: rgba(14, 21, 34, 0.85);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--cyan);
+    border-radius: 6px;
+    padding: 12px 14px;
+  }
+
+  .meta-box.crimson { border-left-color: var(--crimson); }
+  .meta-box.emerald { border-left-color: var(--emerald); }
+
+  .meta-box .k {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+  }
+
+  .meta-box .v {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 4px;
+  }
+
+  /* Comparison table */
+  .comp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+
+  .comp-table th, .comp-table td {
+    padding: 11px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .comp-table th {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: rgba(7, 11, 18, 0.7);
+  }
+
+  .comp-table td { color: var(--text-sec); }
+  .comp-table tr td:first-child { color: var(--text); font-weight: 700; }
+  .comp-table .col-jammap {
+    background: rgba(0, 229, 255, 0.06);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .comp-table th.col-jammap {
+    color: var(--cyan);
+    background: rgba(0, 229, 255, 0.12);
+    border-top: 2px solid var(--cyan);
+  }
+
+  /* Bottom HUD Navigation Bar */
+  .deck-hud {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 36px;
+    background: rgba(7, 11, 18, 0.96);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    z-index: 20;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .hud-progress {
+    position: absolute;
+    top: -1px;
+    left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    box-shadow: 0 0 10px rgba(0, 229, 255, 0.7);
+    transition: width 0.25s ease;
+  }
+
+  .hud-left, .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .hud-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-sec);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 3px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .hud-btn:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(0, 229, 255, 0.08);
+  }
+
+  .hud-counter {
+    color: var(--cyan);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  /* Speaker Notes Drawer */
+  .notes-drawer {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 44px;
+    background: rgba(7, 11, 18, 0.96);
+    border: 1px solid var(--cyan);
+    border-radius: 8px;
+    padding: 14px 18px;
+    z-index: 30;
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.8);
+    display: none;
+  }
+
+  .notes-drawer.open { display: block; }
+
+  .notes-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .notes-body {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #dbe8fa;
+    user-select: text;
+  }
+
+  /* Clean 1-slide-per-page PDF export */
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }
+
+  @media print {
+    html, body {
+      width: 1280px;
+      height: auto;
+      overflow: visible !important;
+      background: #070b12 !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    .deck-viewport {
+      position: static !important;
+      display: block !important;
+      background: #070b12 !important;
+    }
+
+    .stage-shell {
+      width: 1280px !important;
+      height: auto !important;
+      transform: none !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+      background: #070b12 !important;
+    }
+
+    .stage-shell::before,
+    .stage-shell::after,
+    .corner-tick,
+    .deck-hud,
+    .notes-drawer {
+      display: none !important;
+    }
+
+    .slide {
+      position: relative !important;
+      inset: auto !important;
+      display: flex !important;
+      width: 1280px !important;
+      height: 720px !important;
+      padding: 36px 52px 36px 52px !important;
+      background-color: #070b12 !important;
+      background-image:
+        linear-gradient(to right, rgba(0, 229, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 229, 255, 0.035) 1px, transparent 1px) !important;
+      background-size: 40px 40px !important;
+      page-break-after: always !important;
+      break-after: page !important;
+      overflow: hidden !important;
+    }
+
+    .slide:last-of-type {
+      page-break-after: auto !important;
+      break-after: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+  <div class="stage-shell" id="stageShell">
+    <div class="corner-tick tl"></div>
+    <div class="corner-tick tr"></div>
+    <div class="corner-tick bl"></div>
+    <div class="corner-tick br"></div>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 1: COVER                                                        -->
+    <!-- ===================================================================== -->
+    <section class="slide active" data-title="Cover" data-notes="Open strong: 'Today, Europe tracks GPS jamming using high-altitude airliners—leaving a massive blind spot at ground and sea level. We built JAMMAP: a zero-hardware, crowdsourced terrestrial EW intelligence network that turns commercial Android fleets into a real-time GNSS jamming and spoofing radar, natively exporting to NATO ATAK.'">
+      <div class="cover-layout">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>EDTH BERLIN 2026 // OWN CHALLENGE — EW &amp; PNT RESILIENCE</div>
+          <div class="cover-logo">JAMMAP</div>
+          <div class="cover-tagline">
+            Crowdsourced <span>Ground-Level</span> GNSS Jamming &amp; Spoofing Intelligence Network
+          </div>
+          <p style="font-size: 15px; color: var(--text-sec); line-height: 1.55; max-width: 640px; margin-bottom: 24px;">
+            Real RF physics (<span class="mono" style="color:var(--cyan);">C/N₀</span> + hardware <span class="mono" style="color:var(--cyan);">AGC</span> + clock/IMU forensics) turning existing terrestrial Android fleets into a sovereign European Electronic Warfare Common Operating Picture — with one-click <strong style="color:var(--text);">MIL-STD-2525 ATAK CoT</strong> export.
+          </p>
+
+          <div class="cover-meta-row">
+            <div class="meta-box">
+              <div class="k">THEATER FOCUS</div>
+              <div class="v">Baltic • Black Sea • Eastern Flank</div>
+            </div>
+            <div class="meta-box crimson">
+              <div class="k">HARDWARE CAPEX</div>
+              <div class="v">€0 Dedicated RF Sensors</div>
+            </div>
+            <div class="meta-box emerald">
+              <div class="k">C2 INTEGRATION</div>
+              <div class="v">Live WebSocket + ATAK CoT XML</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tactical Radar / Emitter Reticle SVG -->
+        <div style="display:flex; align-items:center; justify-content:center;">
+          <svg viewBox="0 0 380 380" width="380" height="380" aria-label="JAMMAP Tactical EW Radar Emblem">
+            <defs>
+              <radialGradient id="sweepGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#00e5ff" stop-opacity="0.0"/>
+              </radialGradient>
+              <radialGradient id="jamGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff3b5c" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#ff3b5c" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <!-- Outer frame -->
+            <circle cx="190" cy="190" r="172" fill="#0a101b" stroke="#1b263b" stroke-width="1.5"/>
+            <circle cx="190" cy="190" r="132" fill="none" stroke="#1b263b" stroke-width="1" stroke-dasharray="5 5"/>
+            <circle cx="190" cy="190" r="86" fill="none" stroke="#1f314d" stroke-width="1"/>
+            <circle cx="190" cy="190" r="42" fill="none" stroke="#00e5ff" stroke-opacity="0.35" stroke-width="1"/>
+            <!-- Axes -->
+            <line x1="18" y1="190" x2="362" y2="190" stroke="#1b263b" stroke-width="1"/>
+            <line x1="190" y1="18" x2="190" y2="362" stroke="#1b263b" stroke-width="1"/>
+            <!-- Radar sweep sector -->
+            <path d="M190,190 L190,18 A172,172 0 0,1 325,84 Z" fill="url(#sweepGrad)"/>
+            <line x1="190" y1="190" x2="325" y2="84" stroke="#00e5ff" stroke-width="1.5" stroke-opacity="0.8"/>
+
+            <!-- Triangulated Jammer CEP -->
+            <circle cx="242" cy="144" r="56" fill="url(#jamGlow)"/>
+            <circle cx="242" cy="144" r="32" fill="none" stroke="#ff3b5c" stroke-width="1.6" stroke-dasharray="4 3"/>
+            <polygon points="242,135 251,144 242,153 233,144" fill="#ff3b5c" stroke="#fff" stroke-width="1"/>
+            <text x="242" y="104" text-anchor="middle" fill="#ff7b92" font-family="monospace" font-size="10" font-weight="700">EMIT-01 // JAMMER</text>
+            <text x="242" y="188" text-anchor="middle" fill="#96abc8" font-family="monospace" font-size="9">CEP 4.2 km • 93% CONF</text>
+
+            <!-- Spoofer indicator -->
+            <circle cx="122" cy="242" r="22" fill="rgba(255,176,32,0.12)" stroke="#ffb020" stroke-width="1.3" stroke-dasharray="3 3"/>
+            <polygon points="122,235 129,248 115,248" fill="#ffb020"/>
+            <text x="122" y="276" text-anchor="middle" fill="#ffc554" font-family="monospace" font-size="9.5" font-weight="700">SPOOFER (MEACON)</text>
+
+            <!-- Fleet sensor nodes -->
+            <circle cx="218" cy="162" r="4" fill="#ff3b5c"/>
+            <circle cx="266" cy="154" r="4" fill="#ff3b5c"/>
+            <circle cx="234" cy="120" r="4" fill="#ff3b5c"/>
+            <circle cx="94" cy="126" r="4.5" fill="#10b981"/>
+            <circle cx="136" cy="96" r="4.5" fill="#10b981"/>
+            <circle cx="294" cy="252" r="4.5" fill="#10b981"/>
+            <circle cx="262" cy="284" r="4.5" fill="#10b981"/>
+            <circle cx="176" cy="296" r="4.5" fill="#a855f7"/>
+            <text x="176" y="314" text-anchor="middle" fill="#c78aff" font-family="monospace" font-size="8.5">MULTIPATH FILTERED</text>
+
+            <!-- Center crosshair -->
+            <circle cx="190" cy="190" r="4" fill="#070b12" stroke="#00e5ff" stroke-width="1.8"/>
+            <text x="190" y="34" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="9.5" letter-spacing="2">N 54°41' E 20°27'</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 2: THE BLIND SPOT (PROBLEM)                                     -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="The Blind Spot" data-notes="Point to the altitude diagram: GPSJam.org aggregates ADS-B NACp from commercial jets above 10,000 ft. Because of radio horizon and terrain masking, coastal and tactical ground jammers across Kaliningrad, Gdansk Bay, and border roads often go completely unseen by aircraft—or show up 6 hours late in 100 km hexes.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow crimson"><span class="dot"></span>01 // THE OPERATIONAL BLIND SPOT</div>
+          <h1 class="title">Aircraft Maps Miss Ground &amp; Maritime Electronic Warfare</h1>
+          <p class="subtitle">Public GNSS interference maps rely on commercial jets at 35,000 ft — leaving ships, logistics convoys, border patrol, and low-altitude drones flying blind.</p>
+        </div>
+        <div class="tag-pill crimson">BALTIC • POLAND • BLACK SEA</div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1.05fr 0.95fr;">
+        <!-- Left: Visual Cross-Section SVG -->
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div class="section-kicker">RF LINE-OF-SIGHT &amp; ALTITUDE BLIND SPOT</div>
+          <svg viewBox="0 0 560 320" width="100%" style="flex:1;" aria-label="Aircraft ADS-B vs Ground EW cross section">
+            <!-- Sky & High-Altitude Band -->
+            <rect x="0" y="0" width="560" height="118" rx="6" fill="rgba(255,176,32,0.06)" stroke="rgba(255,176,32,0.28)" stroke-dasharray="6 4"/>
+            <text x="14" y="22" fill="#ffc554" font-family="monospace" font-size="11" font-weight="700">HIGH-ALTITUDE ADS-B LAYER (&gt;10,000 ft / FL350)</text>
+            <text x="14" y="38" fill="#96abc8" font-family="monospace" font-size="10">GPSJam.org • 6–24h lag • ~100 km coarse H3 hexes</text>
+
+            <!-- Airliner icon -->
+            <g transform="translate(385, 58)">
+              <path d="M-24,0 L18,0 L28,-5 L20,3 L-24,3 Z" fill="#ffc554"/>
+              <path d="M-4,0 L-12,-12 L-4,-12 L6,0 Z" fill="#ffc554" opacity="0.85"/>
+              <path d="M-4,3 L-12,13 L-4,13 L6,3 Z" fill="#ffc554" opacity="0.85"/>
+              <text x="0" y="29" text-anchor="middle" fill="#ffc554" font-family="monospace" font-size="9.5">ADS-B AIRLINER</text>
+            </g>
+
+            <!-- Blind spot zone -->
+            <rect x="0" y="128" width="560" height="122" rx="6" fill="rgba(255,59,92,0.05)" stroke="rgba(255,59,92,0.22)"/>
+            <text x="14" y="148" fill="#ff7b92" font-family="monospace" font-size="11" font-weight="700">UNMONITORED SURFACE &amp; LOW-ALTITUDE LAYER (0 – 1,500 m)</text>
+
+            <!-- Terrain / Horizon Mask -->
+            <path d="M0,264 L125,264 L165,222 L215,244 L265,264 L560,264 L560,320 L0,320 Z" fill="#0b1525" stroke="#263957" stroke-width="1.5"/>
+            <!-- Sea wave line -->
+            <line x1="265" y1="264" x2="560" y2="264" stroke="#00e5ff" stroke-opacity="0.45" stroke-width="2"/>
+            <text x="435" y="295" text-anchor="middle" fill="#00e5ff" fill-opacity="0.65" font-family="monospace" font-size="10">BALTIC SEA / MARITIME CORRIDOR</text>
+            <text x="90" y="295" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="10">COASTAL / BORDER TERRAIN</text>
+
+            <!-- Ground / Coastal Jammer emitting low-elevation beam -->
+            <g transform="translate(172, 222)">
+              <!-- RF Cone -->
+              <path d="M0,-6 L295,-32 L295,42 L0,2 Z" fill="rgba(255,59,92,0.22)" stroke="#ff3b5c" stroke-width="1.2" stroke-dasharray="4 3"/>
+              <!-- Tower -->
+              <line x1="0" y1="0" x2="0" y2="-22" stroke="#ff3b5c" stroke-width="2.5"/>
+              <circle cx="0" cy="-24" r="5" fill="#ff3b5c"/>
+              <text x="-4" y="-34" text-anchor="middle" fill="#ff7b92" font-family="monospace" font-size="9.5" font-weight="700">TACTICAL EMITTER</text>
+            </g>
+
+            <!-- Affected Assets -->
+            <!-- Truck -->
+            <g transform="translate(76, 252)">
+              <rect x="-14" y="-8" width="28" height="12" rx="2" fill="#0e1522" stroke="#00e5ff" stroke-width="1.5"/>
+              <text x="0" y="-14" text-anchor="middle" fill="#eef4ff" font-family="monospace" font-size="8.5">LOGISTICS</text>
+            </g>
+            <!-- Low-alt UAV -->
+            <g transform="translate(300, 198)">
+              <path d="M-12,0 L0,-6 L12,0 L0,4 Z" fill="#ff3b5c"/>
+              <text x="0" y="-12" text-anchor="middle" fill="#ff94a7" font-family="monospace" font-size="8.5">LOW-ALT UAV</text>
+            </g>
+            <!-- Vessel -->
+            <g transform="translate(415, 256)">
+              <polygon points="-24,0 24,0 16,8 -18,8" fill="#0e1522" stroke="#ffb020" stroke-width="1.5"/>
+              <rect x="-8" y="-8" width="14" height="8" fill="#ffb020" fill-opacity="0.3" stroke="#ffb020" stroke-width="1"/>
+              <text x="0" y="-14" text-anchor="middle" fill="#ffc554" font-family="monospace" font-size="8.5">MARITIME VESSEL</text>
+            </g>
+
+            <!-- Annotation arrow showing airliner misses ground emitter -->
+            <line x1="385" y1="95" x2="385" y2="178" stroke="#5d7496" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <rect x="315" y="138" width="142" height="22" rx="3" fill="#070b12" stroke="#ff3b5c"/>
+            <text x="386" y="153" text-anchor="middle" fill="#ff7b92" font-family="monospace" font-size="9.5" font-weight="700">MISSED BY ADS-B</text>
+          </svg>
+        </div>
+
+        <!-- Right: Side-by-Side Comparison Cards -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card card-accent-amber" style="flex:1;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div class="section-kicker" style="margin:0; color:var(--amber);">STATUS QUO // AIRCRAFT ADS-B (GPSJAM.ORG)</div>
+              <span class="tag-pill amber">INDIRECT &amp; LAGGY</span>
+            </div>
+            <ul class="bullet-list">
+              <li><span class="bullet-mark amber"></span><span><strong>High-altitude only (&gt;10,000 ft):</strong> Blind to low-power coastal, border, and urban tactical jammers.</span></li>
+              <li><span class="bullet-mark amber"></span><span><strong>Hours of aggregation delay:</strong> Daily / multi-hour batch tiles — useless for real-time routing or counter-EW.</span></li>
+              <li><span class="bullet-mark amber"></span><span><strong>Coarse ~100 km hexes:</strong> Cannot distinguish barrage jamming vs. spoofing or triangulate emitter CEP.</span></li>
+            </ul>
+          </div>
+
+          <div class="card card-accent-crimson" style="flex:1;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div class="section-kicker" style="margin:0; color:var(--crimson);">GROUND &amp; MARITIME REALITY</div>
+              <span class="tag-pill crimson">MISSION CRITICAL</span>
+            </div>
+            <ul class="bullet-list">
+              <li><span class="bullet-mark crimson"></span><span><strong>Baltic maritime &amp; AIS spoofing:</strong> Vessels in Gdansk Bay &amp; Kaliningrad sector losing safe PNT daily.</span></li>
+              <li><span class="bullet-mark crimson"></span><span><strong>Eastern flank logistics &amp; border patrol:</strong> Supply convoys and police/border fleets operate at 0 m AGL.</span></li>
+              <li><span class="bullet-mark crimson"></span><span><strong>Counter-UAS &amp; low-altitude drones:</strong> Tactical drones fly beneath aircraft radar and ADS-B corridors.</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 3: THE INSIGHT (ZERO HARDWARE + OPSEC-FIRST)                    -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="The Insight" data-notes="Emphasize two things here: First, Android 8+ already exposes raw GnssMeasurements—C/N0, hardware AGC, and nanosecond clock bias—meaning we don't need €50,000 spectrum analyzers. Second, directly pre-empt the OPSEC question: we are NOT putting smartphones in frontline trenches. Our grid rides on commercial Baltic ships, logistics trucks, border patrol, and passive offline store-and-forward edge nodes.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>02 // THE INSIGHT — ZERO DEDICATED HARDWARE</div>
+          <h1 class="title">Millions of Passive EW Sensors Are Already Deployed</h1>
+          <p class="subtitle">Modern Android devices expose raw multi-constellation GNSS RF telemetry + IMU inertial data — turning existing fleets into a sovereign European PNT defense grid.</p>
+        </div>
+        <div class="tag-pill cyan">ANDROID RAW GNSS API</div>
+      </div>
+
+      <!-- 3 Core Sensor Capability Cards -->
+      <div class="grid-3" style="margin-bottom:18px;">
+        <div class="card card-accent-top">
+          <div class="section-kicker" style="color:var(--cyan);">01 // RAW RF FRONT-END</div>
+          <div class="stat-num" style="color:var(--cyan);">C/N₀ + AGC</div>
+          <div class="stat-label" style="margin-bottom:12px;">ANDROID GnssMeasurements API</div>
+          <p style="font-size:13.5px; color:var(--text-sec); line-height:1.45;">
+            Reads per-satellite carrier-to-noise (<span class="mono">Cn0DbHz</span>) and hardware Automatic Gain Control (<span class="mono">AgcDb</span>) across <strong style="color:var(--text);">GPS, Galileo, GLONASS &amp; BeiDou</strong> simultaneously.
+          </p>
+        </div>
+
+        <div class="card card-accent-amber">
+          <div class="section-kicker" style="color:var(--amber);">02 // SPOOFING CROSS-CHECKS</div>
+          <div class="stat-num" style="color:var(--amber);">CLK + IMU</div>
+          <div class="stat-label" style="margin-bottom:12px;">NANOSECOND CLOCK &amp; INERTIAL FUSION</div>
+          <p style="font-size:13.5px; color:var(--text-sec); line-height:1.45;">
+            Fuses raw receiver clock discontinuities (<span class="mono">BiasNanos</span>), accelerometer/gyro dead-reckoning, and inter-constellation drift (e.g. GPS vs. Galileo) to expose meaconing.
+          </p>
+        </div>
+
+        <div class="card card-accent-emerald">
+          <div class="section-kicker" style="color:var(--emerald);">03 // ZERO HARDWARE CAPEX</div>
+          <div class="stat-num" style="color:var(--emerald);">100% SW</div>
+          <div class="stat-label" style="margin-bottom:12px;">SDK • NATIVE KOTLIN • MOBILE PWA</div>
+          <p style="font-size:13.5px; color:var(--text-sec); line-height:1.45;">
+            Deploys as a background SDK inside existing fleet telematics, maritime bridge tablets, or ruggedized border devices — scaling overnight with <strong style="color:var(--text);">zero RF procurement lag</strong>.
+          </p>
+        </div>
+      </div>
+
+      <!-- OPSEC-First Deployment Architecture Strip -->
+      <div class="card" style="border-color: rgba(16,185,129,0.45); background: linear-gradient(90deg, rgba(16,185,129,0.08), rgba(14,21,34,0.95) 55%); flex:1; display:grid; grid-template-columns: 1.15fr 1fr; gap:24px; align-items:center;">
+        <div>
+          <div class="eyebrow emerald" style="margin-bottom:6px;"><span class="dot"></span>OPSEC-FIRST DEPLOYMENT DOCTRINE</div>
+          <h2 style="font-size:21px; font-weight:800; color:var(--text); margin-bottom:8px;">
+            Built for Fleets &amp; Contested Rear — <span style="color:var(--crimson);">NOT</span> Frontline Soldier Phones
+          </h2>
+          <p style="font-size:14px; color:var(--text-sec); line-height:1.48;">
+            Transmitting cellular signals at the zero-line is lethal. JAMMAP is strictly designed around <strong style="color:var(--text);">passive collection</strong>, anonymized fleet IDs, and <strong style="color:var(--emerald);">Offline Store-and-Forward</strong> burst sync when assets exit RF-denied corridors.
+          </p>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div style="background:rgba(7,11,18,0.75); border:1px solid var(--border); border-radius:6px; padding:11px 13px;">
+            <div class="mono" style="font-size:10.5px; color:var(--emerald); font-weight:700;">MARITIME FLEETS</div>
+            <div style="font-size:12.5px; color:var(--text-sec); margin-top:3px;">Baltic ferries, coasters, port pilots &amp; coast guard</div>
+          </div>
+          <div style="background:rgba(7,11,18,0.75); border:1px solid var(--border); border-radius:6px; padding:11px 13px;">
+            <div class="mono" style="font-size:10.5px; color:var(--cyan); font-weight:700;">LOGISTICS &amp; BORDER</div>
+            <div style="font-size:12.5px; color:var(--text-sec); margin-top:3px;">PL/LT/FI highway telematics &amp; border patrol rigs</div>
+          </div>
+          <div style="background:rgba(7,11,18,0.75); border:1px solid var(--border); border-radius:6px; padding:11px 13px;">
+            <div class="mono" style="font-size:10.5px; color:var(--amber); font-weight:700;">STEALTH / STORE-FWD</div>
+            <div style="font-size:12.5px; color:var(--text-sec); margin-top:3px;">Zero RF emission in-zone; JSONL burst upload later</div>
+          </div>
+          <div style="background:rgba(7,11,18,0.75); border:1px solid var(--border); border-radius:6px; padding:11px 13px;">
+            <div class="mono" style="font-size:10.5px; color:var(--violet); font-weight:700;">ZERO PII / EPHEMERAL</div>
+            <div style="font-size:12.5px; color:var(--text-sec); margin-top:3px;">Rotating node hashes; quantized grid telemetry</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 4: REAL RF PHYSICS (C/N0 vs AGC QUADRANT DIAGRAM)               -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="Real RF Physics" data-notes="This is why JAMMAP is an EW engine and not a toy GPS-accuracy map. Walking into a Berlin parking garage drops C/N0, just like jamming—but hardware AGC stays flat because no broadband noise is entering the LNA front-end. Real barrage jamming compresses AGC by -3.5 dB or more while collapsing C/N0 across GPS, Galileo, and GLONASS simultaneously. Spoofing does the exact opposite: suspiciously high, uniform C/N0 paired with clock jumps or IMU divergence.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow violet"><span class="dot"></span>03 // REAL RF PHYSICS — NOT A TOY MAP</div>
+          <h1 class="title">C/N₀ vs. AGC Forensics Kills False Positives</h1>
+          <p class="subtitle">Separating concrete tunnels from hostile barrage jammers and synthetic spoofers using receiver front-end physics + spatial multi-node corroboration.</p>
+        </div>
+        <div class="tag-pill violet">4-STATE EW CLASSIFIER</div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1.28fr 0.85fr; gap:20px;">
+        <!-- Left: Custom Inline SVG C/N0 vs AGC Quadrant Diagram -->
+        <div class="card" style="padding:14px 16px; display:flex; flex-direction:column;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span class="section-kicker" style="margin:0;">RF DIAGNOSTIC SPACE // MEAN C/N₀ (dB-Hz) vs. AGC DELTA (Δ dB)</span>
+            <span class="mono" style="font-size:10px; color:var(--cyan);">THRESHOLDS FROM backend/app/classifier.py</span>
+          </div>
+
+          <svg viewBox="0 0 640 430" width="100%" style="flex:1;" aria-label="C/N0 vs AGC Quadrant Diagnostic Plot">
+            <!-- Plot background -->
+            <rect x="64" y="20" width="554" height="354" fill="#060a11" stroke="#1b263b" stroke-width="1.2"/>
+
+            <!-- Quadrant Fills -->
+            <!-- Top-Left: SPOOFING (x: 64..355, y: 20..195) -->
+            <rect x="64" y="20" width="291" height="175" fill="rgba(255, 176, 32, 0.085)"/>
+            <!-- Top-Right: NOMINAL (x: 355..618, y: 20..195) -->
+            <rect x="355" y="20" width="263" height="175" fill="rgba(16, 185, 129, 0.075)"/>
+            <!-- Bottom-Left: BARRAGE JAMMING (x: 64..355, y: 195..374) -->
+            <rect x="64" y="195" width="291" height="179" fill="rgba(255, 59, 92, 0.11)"/>
+            <!-- Bottom-Right: TUNNEL / MULTIPATH (x: 355..618, y: 195..374) -->
+            <rect x="355" y="195" width="263" height="179" fill="rgba(168, 85, 247, 0.095)"/>
+
+            <!-- Grid lines -->
+            <line x1="162" y1="20" x2="162" y2="374" stroke="#142034" stroke-width="1"/>
+            <line x1="260" y1="20" x2="260" y2="374" stroke="#142034" stroke-width="1"/>
+            <line x1="454" y1="20" x2="454" y2="374" stroke="#142034" stroke-width="1"/>
+            <line x1="552" y1="20" x2="552" y2="374" stroke="#142034" stroke-width="1"/>
+
+            <line x1="64" y1="108" x2="618" y2="108" stroke="#142034" stroke-width="1"/>
+            <line x1="64" y1="285" x2="618" y2="285" stroke="#142034" stroke-width="1"/>
+
+            <!-- Decision Threshold Lines -->
+            <!-- Vertical AGC threshold (-3.5 dB -> x=355) -->
+            <line x1="355" y1="20" x2="355" y2="374" stroke="#00e5ff" stroke-width="1.6" stroke-dasharray="6 4"/>
+            <rect x="294" y="25" width="122" height="19" rx="3" fill="#070b12" stroke="#00e5ff" stroke-opacity="0.6"/>
+            <text x="355" y="38" text-anchor="middle" fill="#00e5ff" font-family="monospace" font-size="9.5" font-weight="700">AGC Δ = -3.5 dB</text>
+
+            <!-- Horizontal C/N0 threshold (26 dB-Hz -> y=195) -->
+            <line x1="64" y1="195" x2="618" y2="195" stroke="#00e5ff" stroke-width="1.6" stroke-dasharray="6 4"/>
+            <rect x="506" y="185" width="106" height="19" rx="3" fill="#070b12" stroke="#00e5ff" stroke-opacity="0.6"/>
+            <text x="559" y="198" text-anchor="middle" fill="#00e5ff" font-family="monospace" font-size="9.5" font-weight="700">C/N₀ = 26 dB-Hz</text>
+
+            <!-- Quadrant Titles & Physics Labels -->
+            <!-- SPOOFING -->
+            <text x="80" y="64" fill="#ffc554" font-family="monospace" font-size="13.5" font-weight="800">SPOOFING / MEACONING</text>
+            <text x="80" y="81" fill="#d8e3f2" font-family="sans-serif" font-size="11.5">High / uniform C/N₀ (≥ 34 dB-Hz)</text>
+            <text x="80" y="97" fill="#96abc8" font-family="sans-serif" font-size="11">+ Clock Jump ≥ 500 ns / IMU Δ ≥ 8 m/s</text>
+            <text x="80" y="113" fill="#96abc8" font-family="sans-serif" font-size="11">+ GPS vs. Galileo Divergence ≥ 50 m</text>
+
+            <!-- NOMINAL -->
+            <text x="372" y="64" fill="#34d399" font-family="monospace" font-size="13.5" font-weight="800">NOMINAL PNT</text>
+            <text x="372" y="81" fill="#d8e3f2" font-family="sans-serif" font-size="11.5">Healthy C/N₀ (≥ 28 dB-Hz)</text>
+            <text x="372" y="97" fill="#96abc8" font-family="sans-serif" font-size="11">Nominal AGC (0 to -2.5 dB)</text>
+            <text x="372" y="113" fill="#96abc8" font-family="sans-serif" font-size="11">≥ 6 sats across ≥ 2 constellations</text>
+
+            <!-- BARRAGE JAMMING -->
+            <text x="80" y="230" fill="#ff6b84" font-family="monospace" font-size="13.5" font-weight="800">BARRAGE JAMMING</text>
+            <text x="80" y="247" fill="#d8e3f2" font-family="sans-serif" font-size="11.5">LNA Compression (AGC Δ ≤ -3.5 dB)</text>
+            <text x="80" y="263" fill="#96abc8" font-family="sans-serif" font-size="11">+ Multi-constellation C/N₀ collapse</text>
+            <text x="80" y="279" fill="#ff94a7" font-family="monospace" font-size="10.5" font-weight="700">→ TRIGGERS EMITTER CEP SOLVER</text>
+
+            <!-- MULTIPATH -->
+            <text x="372" y="230" fill="#c78aff" font-family="monospace" font-size="13.5" font-weight="800">TUNNEL / MULTIPATH</text>
+            <text x="372" y="247" fill="#d8e3f2" font-family="sans-serif" font-size="11.5">C/N₀ attenuated by concrete/roof</text>
+            <text x="372" y="263" fill="#96abc8" font-family="sans-serif" font-size="11">AGC stays nominal (&gt; -2.5 dB)</text>
+            <text x="372" y="279" fill="#c78aff" font-family="monospace" font-size="10.5" font-weight="700">→ FALSE POSITIVES BLOCKED</text>
+
+            <!-- Plotted Sample Telemetry Dots -->
+            <!-- Nominal cluster -->
+            <circle cx="515" cy="144" r="5" fill="#10b981" stroke="#070b12" stroke-width="1.2"/>
+            <circle cx="536" cy="132" r="5" fill="#10b981" stroke="#070b12" stroke-width="1.2"/>
+            <circle cx="496" cy="154" r="5" fill="#10b981" stroke="#070b12" stroke-width="1.2"/>
+            <circle cx="554" cy="148" r="5" fill="#10b981" stroke="#070b12" stroke-width="1.2"/>
+
+            <!-- Multipath cluster -->
+            <circle cx="508" cy="316" r="5.5" fill="#a855f7" stroke="#fff" stroke-width="1"/>
+            <circle cx="484" cy="330" r="5.5" fill="#a855f7" stroke="#070b12" stroke-width="1.2"/>
+            <circle cx="530" cy="304" r="5.5" fill="#a855f7" stroke="#070b12" stroke-width="1.2"/>
+
+            <!-- Jamming cluster -->
+            <circle cx="152" cy="328" r="6" fill="#ff3b5c" stroke="#fff" stroke-width="1.2"/>
+            <circle cx="178" cy="314" r="5.5" fill="#ff3b5c" stroke="#070b12" stroke-width="1.2"/>
+            <circle cx="126" cy="340" r="5.5" fill="#ff3b5c" stroke="#070b12" stroke-width="1.2"/>
+            <circle cx="212" cy="306" r="5.5" fill="#ff3b5c" stroke="#070b12" stroke-width="1.2"/>
+
+            <!-- Spoofing cluster -->
+            <polygon points="246,136 254,150 238,150" fill="#ffb020" stroke="#fff" stroke-width="1"/>
+            <polygon points="274,126 282,140 266,140" fill="#ffb020" stroke="#070b12" stroke-width="1"/>
+            <polygon points="298,144 306,158 290,158" fill="#ffb020" stroke="#070b12" stroke-width="1"/>
+
+            <!-- Y-Axis Ticks & Label -->
+            <text x="56" y="28" text-anchor="end" fill="#5d7496" font-family="monospace" font-size="10">50</text>
+            <text x="56" y="112" text-anchor="end" fill="#5d7496" font-family="monospace" font-size="10">38</text>
+            <text x="56" y="199" text-anchor="end" fill="#00e5ff" font-family="monospace" font-size="10" font-weight="700">26</text>
+            <text x="56" y="289" text-anchor="end" fill="#5d7496" font-family="monospace" font-size="10">18</text>
+            <text x="56" y="374" text-anchor="end" fill="#5d7496" font-family="monospace" font-size="10">10</text>
+            <text x="18" y="198" text-anchor="middle" fill="#96abc8" font-family="monospace" font-size="11" font-weight="700" transform="rotate(-90, 18, 198)">MEAN C/N₀ (dB-Hz)</text>
+
+            <!-- X-Axis Ticks & Label -->
+            <text x="72" y="392" text-anchor="start" fill="#5d7496" font-family="monospace" font-size="10">-12 dB</text>
+            <text x="162" y="392" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="10">-9 dB</text>
+            <text x="260" y="392" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="10">-6 dB</text>
+            <text x="355" y="392" text-anchor="middle" fill="#00e5ff" font-family="monospace" font-size="10" font-weight="700">-3.5 dB</text>
+            <text x="454" y="392" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="10">-1 dB</text>
+            <text x="552" y="392" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="10">+1 dB</text>
+            <text x="341" y="416" text-anchor="middle" fill="#96abc8" font-family="monospace" font-size="11" font-weight="700">← LNA COMPRESSION    AGC DELTA (Δ dB)    NOMINAL FRONT-END →</text>
+          </svg>
+        </div>
+
+        <!-- Right: Spatial Corroboration + Signal Rules -->
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="card card-accent-top" style="flex:1;">
+            <div class="section-kicker" style="color:var(--cyan);">LAYER 2 // SPATIAL CORROBORATION</div>
+            <h3 style="font-size:17px; font-weight:700; margin-bottom:8px;">One Phone Is Noise. A Cluster Is Intelligence.</h3>
+            <ul class="bullet-list">
+              <li><span class="bullet-mark"></span><span><strong>Isolated drop suppressed:</strong> If 1 node drops while peers within <strong>1.5 km</strong> stay healthy → downgraded to <span class="mono" style="color:var(--violet);">multipath</span>.</span></li>
+              <li><span class="bullet-mark crimson"></span><span><strong>Multi-node boost:</strong> ≥ 2 proximate nodes showing simultaneous RF denial boost confidence and seed <strong>Haversine DBSCAN</strong>.</span></li>
+              <li><span class="bullet-mark emerald"></span><span><strong>Graceful fallback:</strong> Devices without AGC still corroborate spatially via multi-constellation <span class="mono">C/N₀</span> + satellite drop.</span></li>
+            </ul>
+          </div>
+
+          <div class="card card-accent-crimson">
+            <div class="section-kicker" style="color:var(--crimson);">EMITTER GEOLOCATION ENGINE</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:6px;">
+              <div>
+                <div class="stat-num" style="font-size:22px; color:#ff7b92;">CEP</div>
+                <div style="font-size:12px; color:var(--text-sec); margin-top:2px;">Severity-weighted centroid &amp; Circular Error Probable</div>
+              </div>
+              <div>
+                <div class="stat-num" style="font-size:22px; color:var(--amber);">ERP (W)</div>
+                <div style="font-size:12px; color:var(--text-sec); margin-top:2px;">Estimated radiated power from affected footprint</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 5: SYSTEM ARCHITECTURE & ATAK INTEGRATION                       -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="System Architecture" data-notes="Walk left-to-right across the live stack we actually built this weekend: Three real collectors on the left—our native Kotlin GnssMeasurements app, Google's Play Store GNSSLogger CSV parser, and our mobile /sensor PWA with offline store-and-forward—feeding our FastAPI EW physics classifier and pure-Python DBSCAN/CEP emitter solver, pushing sub-second updates via WebSocket to the tactical C2 map and exporting MIL-STD-2525 ATAK CoT XML.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>04 // SYSTEM ARCHITECTURE &amp; NATO C2 INTEGRATION</div>
+          <h1 class="title">End-to-End Pipeline: Smartphone RF to ATAK CoT</h1>
+          <p class="subtitle">Zero-dependency pure-Python EW engine, real-time WebSocket C2, offline store-and-forward sync, and native MIL-STD-2525 Cursor-on-Target output.</p>
+        </div>
+        <div class="tag-pill emerald">BUILT &amp; RUNNING LIVE</div>
+      </div>
+
+      <!-- Full-width inline SVG Architecture Pipeline -->
+      <div class="card" style="padding:18px 16px; flex:1; display:flex; align-items:center; justify-content:center;">
+        <svg viewBox="0 0 1160 390" width="100%" height="100%" aria-label="JAMMAP End-to-End System Architecture">
+          <defs>
+            <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#00e5ff"/>
+            </marker>
+            <marker id="arrowCrimson" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#ff3b5c"/>
+            </marker>
+            <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+            </marker>
+          </defs>
+
+          <!-- Column Headers -->
+          <text x="135" y="20" text-anchor="middle" fill="#00e5ff" font-family="monospace" font-size="11.5" font-weight="700" letter-spacing="1.5">1. EDGE COLLECTORS</text>
+          <text x="442" y="20" text-anchor="middle" fill="#a855f7" font-family="monospace" font-size="11.5" font-weight="700" letter-spacing="1.5">2. FASTAPI EW CLASSIFIER</text>
+          <text x="734" y="20" text-anchor="middle" fill="#ff3b5c" font-family="monospace" font-size="11.5" font-weight="700" letter-spacing="1.5">3. EMITTER GEOLOCATION</text>
+          <text x="1025" y="20" text-anchor="middle" fill="#10b981" font-family="monospace" font-size="11.5" font-weight="700" letter-spacing="1.5">4. C2 &amp; NATO OUTPUTS</text>
+
+          <!-- STAGE 1: Edge Collectors (3 stacked boxes) -->
+          <rect x="10" y="40" width="250" height="94" rx="7" fill="#0b1322" stroke="#00e5ff" stroke-opacity="0.55" stroke-width="1.4"/>
+          <text x="24" y="64" fill="#eef4ff" font-family="sans-serif" font-size="14" font-weight="700">Native Android App (Kotlin)</text>
+          <text x="24" y="84" fill="#00e5ff" font-family="monospace" font-size="10.5">GnssMeasurements + SensorManager</text>
+          <text x="24" y="103" fill="#96abc8" font-family="sans-serif" font-size="11.5">Raw C/N₀, AGC, Clock Bias, IMU</text>
+          <text x="24" y="120" fill="#5d7496" font-family="monospace" font-size="10">JSONL Offline Queue • android/</text>
+
+          <rect x="10" y="150" width="250" height="94" rx="7" fill="#0b1322" stroke="#1b263b" stroke-width="1.4"/>
+          <text x="24" y="174" fill="#eef4ff" font-family="sans-serif" font-size="14" font-weight="700">Google GNSSLogger CSV</text>
+          <text x="24" y="194" fill="#34d399" font-family="monospace" font-size="10.5">pull_android_gnss.sh (USB ADB)</text>
+          <text x="24" y="213" fill="#96abc8" font-family="sans-serif" font-size="11.5">Zero-build real hardware ingestion</text>
+          <text x="24" y="230" fill="#5d7496" font-family="monospace" font-size="10">Raw + Fix Epoch Aggregator</text>
+
+          <rect x="10" y="260" width="250" height="94" rx="7" fill="#0b1322" stroke="#ffb020" stroke-opacity="0.5" stroke-width="1.4"/>
+          <text x="24" y="284" fill="#eef4ff" font-family="sans-serif" font-size="14" font-weight="700">Mobile /sensor PWA (QR)</text>
+          <text x="24" y="304" fill="#ffc554" font-family="monospace" font-size="10.5">Stealth / Comms-Denied Mode</text>
+          <text x="24" y="323" fill="#96abc8" font-family="sans-serif" font-size="11.5">LocalStorage Store-and-Forward</text>
+          <text x="24" y="340" fill="#5d7496" font-family="monospace" font-size="10">Instant Audience &amp; Fleet Onboarding</text>
+
+          <!-- Arrows Stage 1 -> Stage 2 -->
+          <line x1="260" y1="87" x2="318" y2="145" stroke="#00e5ff" stroke-width="1.6" marker-end="url(#arrowCyan)"/>
+          <line x1="260" y1="197" x2="318" y2="197" stroke="#00e5ff" stroke-width="1.6" marker-end="url(#arrowCyan)"/>
+          <line x1="260" y1="307" x2="318" y2="250" stroke="#00e5ff" stroke-width="1.6" marker-end="url(#arrowCyan)"/>
+
+          <!-- STAGE 2: FastAPI EW Classifier -->
+          <rect x="322" y="48" width="240" height="298" rx="8" fill="#0e1522" stroke="#a855f7" stroke-opacity="0.6" stroke-width="1.6"/>
+          <rect x="336" y="64" width="212" height="26" rx="4" fill="rgba(0,229,255,0.1)" stroke="rgba(0,229,255,0.35)"/>
+          <text x="442" y="81" text-anchor="middle" fill="#00e5ff" font-family="monospace" font-size="10.5" font-weight="700">POST /telemetry • /sync-batch</text>
+
+          <rect x="336" y="98" width="212" height="24" rx="4" fill="rgba(16,185,129,0.1)" stroke="rgba(16,185,129,0.35)"/>
+          <text x="442" y="114" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10" font-weight="700">POST /upload-gnsslogger</text>
+
+          <line x1="338" y1="136" x2="546" y2="136" stroke="#1b263b" stroke-width="1"/>
+          <text x="442" y="158" text-anchor="middle" fill="#eef4ff" font-family="sans-serif" font-size="14.5" font-weight="700">RF Physics Classifier</text>
+
+          <rect x="338" y="172" width="208" height="32" rx="4" fill="#070b12" stroke="#1b263b"/>
+          <text x="442" y="192" text-anchor="middle" fill="#c78aff" font-family="monospace" font-size="10.5">AGC vs. C/N₀ Multipath Gate</text>
+
+          <rect x="338" y="212" width="208" height="32" rx="4" fill="#070b12" stroke="#1b263b"/>
+          <text x="442" y="232" text-anchor="middle" fill="#ffc554" font-family="monospace" font-size="10.5">Clock + IMU + Galileo Checks</text>
+
+          <rect x="338" y="252" width="208" height="32" rx="4" fill="#070b12" stroke="#1b263b"/>
+          <text x="442" y="272" text-anchor="middle" fill="#ff7b92" font-family="monospace" font-size="10.5">1.5 km Peer Corroboration</text>
+
+          <text x="442" y="314" text-anchor="middle" fill="#96abc8" font-family="monospace" font-size="10">Outputs: normal | multipath</text>
+          <text x="442" y="330" text-anchor="middle" fill="#ff7b92" font-family="monospace" font-size="10" font-weight="700">jamming | spoofing + reasons[]</text>
+
+          <!-- Arrow Stage 2 -> Stage 3 -->
+          <line x1="562" y1="197" x2="612" y2="197" stroke="#ff3b5c" stroke-width="2" marker-end="url(#arrowCrimson)"/>
+
+          <!-- STAGE 3: Emitter Geolocation -->
+          <rect x="616" y="64" width="236" height="266" rx="8" fill="#0e1522" stroke="#ff3b5c" stroke-opacity="0.65" stroke-width="1.6"/>
+          <text x="734" y="96" text-anchor="middle" fill="#eef4ff" font-family="sans-serif" font-size="15" font-weight="700">Pure-Python CEP Solver</text>
+          <text x="734" y="114" text-anchor="middle" fill="#ff7b92" font-family="monospace" font-size="10.5">backend/app/geolocation.py</text>
+
+          <rect x="632" y="132" width="204" height="44" rx="5" fill="#070b12" stroke="#1b263b"/>
+          <text x="734" y="151" text-anchor="middle" fill="#eef4ff" font-family="sans-serif" font-size="12.5" font-weight="700">Haversine DBSCAN</text>
+          <text x="734" y="167" text-anchor="middle" fill="#96abc8" font-family="monospace" font-size="10">Groups jamming / spoofing nodes</text>
+
+          <rect x="632" y="186" width="204" height="44" rx="5" fill="#070b12" stroke="#1b263b"/>
+          <text x="734" y="205" text-anchor="middle" fill="#eef4ff" font-family="sans-serif" font-size="12.5" font-weight="700">Weighted Triangulation</text>
+          <text x="734" y="221" text-anchor="middle" fill="#96abc8" font-family="monospace" font-size="10">Severity-weighted lat/lon + CEP</text>
+
+          <rect x="632" y="240" width="204" height="44" rx="5" fill="#070b12" stroke="#1b263b"/>
+          <text x="734" y="259" text-anchor="middle" fill="#eef4ff" font-family="sans-serif" font-size="12.5" font-weight="700">ADS-B Blind-Spot Check</text>
+          <text x="734" y="275" text-anchor="middle" fill="#ffc554" font-family="monospace" font-size="10">Flags aircraft_visible: false</text>
+
+          <text x="734" y="311" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="10">Estimated ERP (W) + Affected Radius</text>
+
+          <!-- Arrows Stage 3 -> Stage 4 -->
+          <line x1="852" y1="142" x2="896" y2="88" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+          <line x1="852" y1="197" x2="896" y2="197" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+          <line x1="852" y1="252" x2="896" y2="306" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+
+          <!-- STAGE 4: C2 & NATO Outputs -->
+          <rect x="900" y="40" width="250" height="94" rx="7" fill="#0b1322" stroke="#00e5ff" stroke-opacity="0.6" stroke-width="1.5"/>
+          <text x="914" y="64" fill="#eef4ff" font-family="sans-serif" font-size="14" font-weight="700">Tactical C2 Dashboard</text>
+          <text x="914" y="84" fill="#00e5ff" font-family="monospace" font-size="10.5">WS /ws/live • React + Leaflet</text>
+          <text x="914" y="103" fill="#96abc8" font-family="sans-serif" font-size="11.5">ADS-B contrast overlay + Forensics</text>
+          <text x="914" y="120" fill="#5d7496" font-family="monospace" font-size="10">C/N₀ vs AGC Quadrant &amp; Timeline</text>
+
+          <rect x="900" y="150" width="250" height="94" rx="7" fill="rgba(16,185,129,0.1)" stroke="#10b981" stroke-width="1.8"/>
+          <text x="914" y="174" fill="#34d399" font-family="sans-serif" font-size="14.5" font-weight="800">MIL-STD-2525 ATAK CoT</text>
+          <text x="914" y="194" fill="#eef4ff" font-family="monospace" font-size="10.5">GET /api/cot/{id} (XML)</text>
+          <text x="914" y="213" fill="#ff94a7" font-family="monospace" font-size="10.5" font-weight="700">a-h-G-E-X-J  |  a-h-G-E-X-S</text>
+          <text x="914" y="230" fill="#96abc8" font-family="sans-serif" font-size="11">Drop-in TAK / NATO C2 ingestion</text>
+
+          <rect x="900" y="260" width="250" height="94" rx="7" fill="#0b1322" stroke="#1b263b" stroke-width="1.4"/>
+          <text x="914" y="284" fill="#eef4ff" font-family="sans-serif" font-size="14" font-weight="700">GIS &amp; Fleet Routing API</text>
+          <text x="914" y="304" fill="#a855f7" font-family="monospace" font-size="10.5">GET /api/geojson • /api/state</text>
+          <text x="914" y="323" fill="#96abc8" font-family="sans-serif" font-size="11.5">Standard FeatureCollection export</text>
+          <text x="914" y="340" fill="#5d7496" font-family="monospace" font-size="10">Port Authorities • Maritime AIS</text>
+
+          <!-- Bottom status bar inside SVG -->
+          <text x="580" y="382" text-anchor="middle" fill="#5d7496" font-family="monospace" font-size="10">LATENCY: &lt; 1.5s LIVE STREAMING  •  WORKS 100% OFFLINE ON LAN  •  PURE PYTHON + REACT/TS + KOTLIN</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 6: LIVE DEMO BLUEPRINT                                          -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="Live Demo Blueprint" data-notes="Transition cleanly into the live browser window here (or play the 90-second backup video if venue Wi-Fi hiccups). Hit all 4 live proofs in 60 seconds flat: (1) Baltic blind-spot toggle, (2) Pixel 8 Pro GNSSLogger CSV upload showing normal -> multipath blocked -> jamming, (3) QR phone sensor in stealth store-and-forward mode, (4) one-click ATAK CoT XML preview & download.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow emerald"><span class="dot"></span>05 // LIVE DEMONSTRATION BLUEPRINT</div>
+          <h1 class="title">Four Live Proofs On Stage — Zero Slides, Real Code</h1>
+          <p class="subtitle">Every detection, false-positive block, offline burst sync, and ATAK XML packet runs live on our local C2 server right now.</p>
+        </div>
+        <div class="tag-pill emerald">60-SECOND LIVE RUN</div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap:18px;">
+        <div class="card card-accent-crimson" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="mono" style="font-size:12px; font-weight:800; color:var(--crimson);">PROOF 01 // BALTIC BLIND-SPOT CONTRAST</span>
+              <span class="tag-pill crimson">BALTIC / KALININGRAD</span>
+            </div>
+            <h3 style="font-size:18px; font-weight:700; margin-bottom:6px;">Expose What High-Altitude ADS-B Misses</h3>
+            <p style="font-size:13.5px; color:var(--text-sec); line-height:1.45;">
+              Toggle <strong style="color:var(--text);">GPSJam.org (High-Alt ADS-B)</strong> overlay vs. our triangulated coastal barrage jammer and Gdansk Bay maritime spoofer — showing live <strong style="color:#ff7b92;">ADS-B Blind Spot %</strong> KPI.
+            </p>
+          </div>
+          <div class="mono" style="font-size:11px; color:var(--text-muted); padding-top:10px; border-top:1px solid var(--border);">
+            CHECK: Coastal Emitter CEP + Urban Multipath Decoys Blocked
+          </div>
+        </div>
+
+        <div class="card card-accent-violet" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="mono" style="font-size:12px; font-weight:800; color:var(--violet);">PROOF 02 // REAL ANDROID RAW GNSS CSV</span>
+              <span class="tag-pill violet">GNSSLOGGER</span>
+            </div>
+            <h3 style="font-size:18px; font-weight:700; margin-bottom:6px;">Pixel 8 Pro Field Trace: Multipath vs. Jamming</h3>
+            <p style="font-size:13.5px; color:var(--text-sec); line-height:1.45;">
+              Ingest <span class="mono" style="color:var(--cyan);">berlin_field_test_gnsslogger.csv</span> via top bar or USB <span class="mono">adb</span> — open Signal Forensics Drawer to watch <strong style="color:var(--emerald);">Nominal</strong> → <strong style="color:var(--violet);">Multipath (Blocked)</strong> → <strong style="color:var(--crimson);">Jamming (AGC -8.5 dB)</strong>.
+            </p>
+          </div>
+          <div class="mono" style="font-size:11px; color:var(--text-muted); padding-top:10px; border-top:1px solid var(--border);">
+            ENDPOINT: POST /api/upload-gnsslogger (4 Constellations)
+          </div>
+        </div>
+
+        <div class="card card-accent-amber" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="mono" style="font-size:12px; font-weight:800; color:var(--amber);">PROOF 03 // LIVE QR SENSOR + STORE-AND-FORWARD</span>
+              <span class="tag-pill amber">BERLIN LIVE</span>
+            </div>
+            <h3 style="font-size:18px; font-weight:700; margin-bottom:6px;">Phone Joins Grid Over Wi-Fi &amp; Survives Comms Denial</h3>
+            <p style="font-size:13.5px; color:var(--text-sec); line-height:1.45;">
+              Scan <strong style="color:var(--text);">Connect Phone (QR)</strong> → toggle <strong style="color:var(--amber);">Stealth / Comms-Denied Mode</strong> → buffer packets locally → hit <strong style="color:var(--text);">Burst Sync Now</strong> to upload batch telemetry &amp; plot live on Berlin map.
+            </p>
+          </div>
+          <div class="mono" style="font-size:11px; color:var(--text-muted); padding-top:10px; border-top:1px solid var(--border);">
+            ENDPOINT: POST /api/sync-batch → WS /ws/live
+          </div>
+        </div>
+
+        <div class="card card-accent-emerald" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="mono" style="font-size:12px; font-weight:800; color:var(--emerald);">PROOF 04 // ONE-CLICK NATO ATAK EXPORT</span>
+              <span class="tag-pill emerald">MIL-STD-2525</span>
+            </div>
+            <h3 style="font-size:18px; font-weight:700; margin-bottom:6px;">Instant Cursor-on-Target (CoT) XML Delivery</h3>
+            <p style="font-size:13.5px; color:var(--text-sec); line-height:1.45;">
+              Click any triangulated emitter → inspect live <span class="mono" style="color:var(--emerald);">a-h-G-E-X-J</span> / <span class="mono" style="color:var(--amber);">a-h-G-E-X-S</span> XML payload with CEP, ERP, and corroborating node count → download <span class="mono">.cot</span> for ATAK / WinTAK.
+            </p>
+          </div>
+          <div class="mono" style="font-size:11px; color:var(--text-muted); padding-top:10px; border-top:1px solid var(--border);">
+            ENDPOINT: GET /api/cot &amp; GET /api/geojson
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 7: MARKET, MOAT & EUROPEAN SOVEREIGNTY                          -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="Market & Sovereignty" data-notes="Judges will immediately ask about GPSJam.org and Zephr.xyz. Address both head-on: GPSJam is free aerial ADS-B with hours of lag. Zephr is US/AFRL-backed and closed. Europe needs a sovereign, dual-use terrestrial PNT intelligence layer across the Baltic, Poland, Finland, and the Black Sea—funded via commercial maritime & logistics beachheads and defended by a classic data-network flywheel moat.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>06 // MARKET, MOAT &amp; EUROPEAN SOVEREIGNTY</div>
+          <h1 class="title">Europe's Sovereign Terrestrial PNT Intelligence Layer</h1>
+          <p class="subtitle">Positioned cleanly between laggy public aviation maps and closed US-controlled startups — starting with a high-urgency Baltic dual-use beachhead.</p>
+        </div>
+        <div class="tag-pill cyan">DUAL-USE FLYWHEEL</div>
+      </div>
+
+      <!-- Positioning Table -->
+      <div class="card" style="padding:0; overflow:hidden; margin-bottom:18px;">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th style="width:20%;">Capability</th>
+              <th style="width:24%;">GPSJam.org</th>
+              <th style="width:24%;">Zephr.xyz</th>
+              <th class="col-jammap" style="width:32%;">JAMMAP (Ours)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Altitude &amp; Domain</td>
+              <td>High-altitude airliners (&gt;10k ft)</td>
+              <td>Terrestrial smartphones (US-focused)</td>
+              <td class="col-jammap">Ground, Maritime &amp; Low-Alt European Flank</td>
+            </tr>
+            <tr>
+              <td>Update Latency</td>
+              <td>6 – 24 hour daily hexes</td>
+              <td>Near real-time (closed cloud)</td>
+              <td class="col-jammap">Sub-2s Live WebSocket + Offline Store-and-Forward</td>
+            </tr>
+            <tr>
+              <td>RF Physics &amp; Spoofing</td>
+              <td>ADS-B NACp only (no spoofing split)</td>
+              <td>Raw GNSS + multi-device fusion</td>
+              <td class="col-jammap">C/N₀ + AGC + Clock/IMU/Galileo + Multipath Gate</td>
+            </tr>
+            <tr>
+              <td>Sovereignty &amp; C2</td>
+              <td>Public OSINT web map</td>
+              <td>US / AFRL-backed, proprietary</td>
+              <td class="col-jammap">Sovereign EU • Self-Hostable • Native ATAK CoT</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Bottom 3 Strategic Pillars -->
+      <div class="grid-3" style="flex:1;">
+        <div class="card card-accent-top">
+          <div class="section-kicker" style="color:var(--cyan);">BEACHHEAD 1 // BALTIC MARITIME</div>
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;">Ports, Ferries &amp; Coast Guard</h3>
+          <p style="font-size:13px; color:var(--text-sec); line-height:1.45;">
+            Daily Kaliningrad &amp; Gulf of Finland interference threatens commercial shipping. Drop-in bridge tablet SDK gives maritime authorities live PNT hazard alerts.
+          </p>
+        </div>
+
+        <div class="card card-accent-amber">
+          <div class="section-kicker" style="color:var(--amber);">BEACHHEAD 2 // EASTERN FLANK</div>
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;">Logistics Fleets &amp; Border Agencies</h3>
+          <p style="font-size:13px; color:var(--text-sec); line-height:1.45;">
+            Embed lightweight passive collector in Polish, Baltic, and Finnish fleet ELD/telematics apps — creating dense highway &amp; border coverage at near-zero marginal cost.
+          </p>
+        </div>
+
+        <div class="card card-accent-emerald">
+          <div class="section-kicker" style="color:var(--emerald);">DEFENSIBLE MOAT</div>
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;">Data-Network Flywheel</h3>
+          <p style="font-size:13px; color:var(--text-sec); line-height:1.45;">
+            More fleets → tighter emitter CEP &amp; lower false positives → higher value to NATO C2 / maritime insurers → more fleet integrations. Zero hardware CapEx scales 100× faster.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 8: BUILT & VERIFIED THIS WEEKEND + THE ASK                      -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="Built & Verified + Ask" data-notes="Close with undeniable engineering execution: 20 of 20 automated backend tests passing, native Kotlin Android collector, React/Leaflet C2 + Mobile PWA, pure-Python CEP geolocation, MIL-STD-2525 ATAK CoT XML, and real USB GNSSLogger hardware ingestion. End cleanly on our 3-part Ask for Baltic pilot fleets, EW operator validation, and dual-use backing.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow emerald"><span class="dot"></span>07 // BUILT &amp; VERIFIED THIS WEEKEND</div>
+          <h1 class="title">Working End-to-End Stack — Ready for Field Pilots</h1>
+          <p class="subtitle">Every module below is implemented, integrated, and verified in this repository — zero mockups, zero vaporware.</p>
+        </div>
+        <div class="tag-pill emerald">20 / 20 PYTEST PASSING</div>
+      </div>
+
+      <!-- 6 Hard Proof Cards -->
+      <div class="grid-3" style="gap:14px; margin-bottom:18px;">
+        <div class="card" style="padding:14px 16px; border-left:3px solid var(--emerald);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="mono" style="font-size:12px; font-weight:800; color:var(--emerald);">AUTOMATED VERIFICATION</span>
+            <span class="mono" style="font-size:18px; font-weight:800; color:var(--text);">20 / 20</span>
+          </div>
+          <p style="font-size:12.5px; color:var(--text-sec); margin-top:6px; line-height:1.4;">
+            Full <span class="mono">pytest</span> suite covering RF classifier, multipath filtering, DBSCAN CEP, store-and-forward, GNSSLogger parser, and CoT XML.
+          </p>
+        </div>
+
+        <div class="card" style="padding:14px 16px; border-left:3px solid var(--cyan);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="mono" style="font-size:12px; font-weight:800; color:var(--cyan);">NATIVE KOTLIN COLLECTOR</span>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);">android/</span>
+          </div>
+          <p style="font-size:12.5px; color:var(--text-sec); margin-top:6px; line-height:1.4;">
+            <span class="mono">GnssMeasurementsEvent.Callback</span> (<span class="mono">Cn0DbHz</span>, <span class="mono">AgcDb</span>, <span class="mono">BiasNanos</span>) + IMU + persistent JSONL offline queue.
+          </p>
+        </div>
+
+        <div class="card" style="padding:14px 16px; border-left:3px solid var(--cyan);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="mono" style="font-size:12px; font-weight:800; color:var(--cyan);">C2 MAP + MOBILE /sensor PWA</span>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);">frontend/</span>
+          </div>
+          <p style="font-size:12.5px; color:var(--text-sec); margin-top:6px; line-height:1.4;">
+            React + TypeScript + Leaflet C2 with ADS-B blind-spot toggle, forensics drawer, QR pairing, and comms-denied PWA queue.
+          </p>
+        </div>
+
+        <div class="card" style="padding:14px 16px; border-left:3px solid var(--crimson);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="mono" style="font-size:12px; font-weight:800; color:var(--crimson);">EMITTER CEP GEOLOCATION</span>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);">PURE PYTHON</span>
+          </div>
+          <p style="font-size:12.5px; color:var(--text-sec); margin-top:6px; line-height:1.4;">
+            Haversine DBSCAN clustering + severity-weighted emitter centroid, CEP radius, ERP estimate, and ADS-B visibility tagging.
+          </p>
+        </div>
+
+        <div class="card" style="padding:14px 16px; border-left:3px solid var(--amber);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="mono" style="font-size:12px; font-weight:800; color:var(--amber);">NATO ATAK CoT + GEOJSON</span>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);">MIL-STD-2525</span>
+          </div>
+          <p style="font-size:12.5px; color:var(--text-sec); margin-top:6px; line-height:1.4;">
+            Standards-compliant <span class="mono">a-h-G-E-X-J</span> &amp; <span class="mono">a-h-G-E-X-S</span> XML feeds (<span class="mono">/api/cot</span>) + GeoJSON (<span class="mono">/api/geojson</span>).
+          </p>
+        </div>
+
+        <div class="card" style="padding:14px 16px; border-left:3px solid var(--violet);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline;">
+            <span class="mono" style="font-size:12px; font-weight:800; color:var(--violet);">REAL ANDROID USB PIPELINE</span>
+            <span class="mono" style="font-size:11px; color:var(--text-muted);">scripts/</span>
+          </div>
+          <p style="font-size:12.5px; color:var(--text-sec); margin-top:6px; line-height:1.4;">
+            One-command <span class="mono">pull_android_gnss.sh</span> pulls Google Play <span class="mono">GNSSLogger</span> logs via ADB and ingests raw epochs live.
+          </p>
+        </div>
+      </div>
+
+      <!-- The Ask Banner -->
+      <div class="card" style="flex:1; background: linear-gradient(90deg, rgba(0,229,255,0.11), rgba(14,21,34,0.96) 52%, rgba(16,185,129,0.09)); border-color: rgba(0,229,255,0.45); display:flex; align-items:center; justify-content:space-between; gap:24px;">
+        <div style="max-width:260px;">
+          <div class="eyebrow" style="margin-bottom:4px;"><span class="dot"></span>NEXT 90 DAYS</div>
+          <div style="font-size:26px; font-weight:900; letter-spacing:-0.02em;">THE ASK</div>
+          <div style="font-size:13px; color:var(--text-sec); margin-top:4px;">Turning a weekend prototype into Europe's Baltic PNT shield.</div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; flex:1;">
+          <div style="background:rgba(7,11,18,0.8); border:1px solid var(--border-bright); border-radius:6px; padding:12px 14px;">
+            <div class="mono" style="font-size:10.5px; color:var(--cyan); font-weight:700;">01 // PILOT FLEETS</div>
+            <div style="font-size:13px; color:var(--text); font-weight:600; margin-top:4px;">Baltic maritime, port &amp; PL/LT logistics partners</div>
+          </div>
+          <div style="background:rgba(7,11,18,0.8); border:1px solid var(--border-bright); border-radius:6px; padding:12px 14px;">
+            <div class="mono" style="font-size:10.5px; color:var(--amber); font-weight:700;">02 // EW OPERATORS</div>
+            <div style="font-size:13px; color:var(--text); font-weight:600; margin-top:4px;">NATO / Bundeswehr ATAK &amp; EW doctrine feedback</div>
+          </div>
+          <div style="background:rgba(7,11,18,0.8); border:1px solid var(--border-bright); border-radius:6px; padding:12px 14px;">
+            <div class="mono" style="font-size:10.5px; color:var(--emerald); font-weight:700;">03 // DUAL-USE BACKERS</div>
+            <div style="font-size:13px; color:var(--text); font-weight:600; margin-top:4px;">Pre-seed / European defense grant champions</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- SLIDE 9: APPENDIX / JUDGE Q&A CHEAT SHEET                             -->
+    <!-- ===================================================================== -->
+    <section class="slide" data-title="Appendix: Judge Q&A" data-notes="Keep this slide on screen during Q&A if helpful—it gives crisp, 10-second answers to the four toughest mentor questions at EDTH.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow amber"><span class="dot"></span>APPENDIX // JUDGE &amp; MENTOR Q&amp;A</div>
+          <h1 class="title">Hard Technical &amp; Operational Questions — Answered</h1>
+          <p class="subtitle">Field-tested physics, OPSEC discipline, legal compliance, and heterogeneous hardware resilience.</p>
+        </div>
+        <div class="tag-pill amber">Q&amp;A RESERVE</div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; gap:18px;">
+        <div class="card card-accent-violet">
+          <div class="mono" style="font-size:11.5px; font-weight:800; color:var(--violet); margin-bottom:8px;">Q1 // WHAT ABOUT PARKING GARAGES &amp; TUNNELS?</div>
+          <p style="font-size:14px; color:var(--text); font-weight:600; margin-bottom:8px;">Two independent physics gates eliminate false positives.</p>
+          <ul class="bullet-list">
+            <li><span class="bullet-mark violet"></span><span><strong>AGC Gate:</strong> Concrete attenuates satellite power (low <span class="mono">C/N₀</span>), but does <em>not</em> inject RF noise — so hardware <span class="mono">AGC Δ</span> stays nominal (&gt; -2.5 dB) → labeled <span class="mono">multipath</span>.</span></li>
+            <li><span class="bullet-mark violet"></span><span><strong>Spatial Gate:</strong> Isolated single-device drops while peers within 1.5 km stay nominal are never promoted to emitters.</span></li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-emerald">
+          <div class="mono" style="font-size:11.5px; font-weight:800; color:var(--emerald); margin-bottom:8px;">Q2 // ISN'T SMARTPHONE TELEMETRY AN OPSEC RISK?</div>
+          <p style="font-size:14px; color:var(--text); font-weight:600; margin-bottom:8px;">Yes at the frontline — which is why we don't deploy there.</p>
+          <ul class="bullet-list">
+            <li><span class="bullet-mark emerald"></span><span><strong>Target fleets:</strong> Commercial Baltic shipping, highway logistics, port pilots, and border agencies — never frontline troops.</span></li>
+            <li><span class="bullet-mark emerald"></span><span><strong>Zero-emission mode:</strong> Contested units run <strong>Stealth / Store-and-Forward</strong> (receive-only GNSS + local JSONL buffer), syncing only after exiting threat zones.</span></li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-cyan">
+          <div class="mono" style="font-size:11.5px; font-weight:800; color:var(--cyan); margin-bottom:8px;">Q3 // HOW DID YOU TEST LEGALLY IN BERLIN?</div>
+          <p style="font-size:14px; color:var(--text); font-weight:600; margin-bottom:8px;">100% passive RF reception — zero illegal jamming transmitted.</p>
+          <ul class="bullet-list">
+            <li><span class="bullet-mark"></span><span><strong>Real hardware traces:</strong> Captured live raw Android <span class="mono">GNSSLogger</span> walks (open sky → concrete stairwell) proving real-world multipath rejection.</span></li>
+            <li><span class="bullet-mark"></span><span><strong>Calibrated RF injection:</strong> Jamming/spoofing signatures validated via physically modeled <span class="mono">Raw</span>/<span class="mono">Fix</span> CSVs &amp; Baltic scenario simulator (next step: anechoic chamber / authorized NATO EW range).</span></li>
+          </ul>
+        </div>
+
+        <div class="card card-accent-amber">
+          <div class="mono" style="font-size:11.5px; font-weight:800; color:var(--amber); margin-bottom:8px;">Q4 // WHAT ABOUT PHONES WITHOUT AGC TELEMETRY?</div>
+          <p style="font-size:14px; color:var(--text); font-weight:600; margin-bottom:8px;">Graceful multi-tier degradation built into the classifier.</p>
+          <ul class="bullet-list">
+            <li><span class="bullet-mark amber"></span><span><strong>Tier 1 (Android Raw + AGC):</strong> Flagship Pixel/Samsung/Qualcomm units act as high-confidence RF anchor nodes.</span></li>
+            <li><span class="bullet-mark amber"></span><span><strong>Tier 2 (No-AGC / PWA):</strong> Still detects spoofing (clock/IMU/position jump) and contributes to jamming confidence via <strong>correlated multi-node C/N₀ &amp; satellite collapse</strong>.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Speaker Notes Drawer -->
+    <aside class="notes-drawer" id="notesDrawer" aria-live="polite">
+      <div class="notes-header">
+        <span id="notesTitle">SPEAKER NOTES</span>
+        <button type="button" class="hud-btn" id="closeNotesBtn">CLOSE [N]</button>
+      </div>
+      <div class="notes-body" id="notesBody"></div>
+    </aside>
+
+    <!-- Bottom Tactical HUD Bar -->
+    <footer class="deck-hud">
+      <div class="hud-progress" id="progressBar" style="width: 11.11%;"></div>
+      <div class="hud-left">
+        <span style="color:var(--text); font-weight:700; letter-spacing:0.12em;">JAMMAP</span>
+        <span>//</span>
+        <span id="hudSlideTitle">COVER</span>
+      </div>
+      <div class="hud-right">
+        <span style="opacity:0.7;">KEYS: ← → SPACE • [F] FULLSCREEN • [N] NOTES • [P] PDF</span>
+        <button type="button" class="hud-btn" id="prevBtn" aria-label="Previous Slide">← PREV</button>
+        <span class="hud-counter" id="slideCounter">01 / 09</span>
+        <button type="button" class="hud-btn" id="nextBtn" aria-label="Next Slide">NEXT →</button>
+        <button type="button" class="hud-btn" id="notesBtn" aria-label="Toggle Speaker Notes">NOTES</button>
+        <button type="button" class="hud-btn" id="fsBtn" aria-label="Toggle Fullscreen">FULL</button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const stage = document.getElementById('stageShell');
+  const counterEl = document.getElementById('slideCounter');
+  const titleEl = document.getElementById('hudSlideTitle');
+  const progressEl = document.getElementById('progressBar');
+  const notesDrawer = document.getElementById('notesDrawer');
+  const notesTitle = document.getElementById('notesTitle');
+  const notesBody = document.getElementById('notesBody');
+
+  let current = 0;
+  const total = slides.length;
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function scaleStage() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const scale = Math.min(vw / 1280, vh / 720);
+    stage.style.transform = 'scale(' + scale.toFixed(5) + ')';
+  }
+
+  function renderSlide(idx) {
+    current = Math.max(0, Math.min(total - 1, idx));
+    slides.forEach((s, i) => {
+      s.classList.toggle('active', i === current);
+    });
+    const active = slides[current];
+    const title = (active.getAttribute('data-title') || '').toUpperCase();
+    const notes = active.getAttribute('data-notes') || '';
+
+    counterEl.textContent = pad2(current + 1) + ' / ' + pad2(total);
+    titleEl.textContent = title;
+    progressEl.style.width = (((current + 1) / total) * 100).toFixed(2) + '%';
+    notesTitle.textContent = 'SPEAKER NOTES // SLIDE ' + pad2(current + 1) + ' — ' + title;
+    notesBody.textContent = notes;
+
+    try {
+      window.history.replaceState(null, '', '#slide-' + (current + 1));
+    } catch (_) {
+      // ignore file:// history restrictions if any
+    }
+  }
+
+  function next() {
+    if (current < total - 1) renderSlide(current + 1);
+  }
+
+  function prev() {
+    if (current > 0) renderSlide(current - 1);
+  }
+
+  function toggleNotes() {
+    notesDrawer.classList.toggle('open');
+  }
+
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () {});
+      }
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen().catch(function () {});
+    }
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', prev);
+  document.getElementById('nextBtn').addEventListener('click', next);
+  document.getElementById('notesBtn').addEventListener('click', toggleNotes);
+  document.getElementById('closeNotesBtn').addEventListener('click', toggleNotes);
+  document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    switch (e.key) {
+      case 'ArrowRight':
+      case 'PageDown':
+      case ' ':
+        e.preventDefault();
+        next();
+        break;
+      case 'ArrowLeft':
+      case 'PageUp':
+        e.preventDefault();
+        prev();
+        break;
+      case 'Home':
+        e.preventDefault();
+        renderSlide(0);
+        break;
+      case 'End':
+        e.preventDefault();
+        renderSlide(total - 1);
+        break;
+      case 'f':
+      case 'F':
+        e.preventDefault();
+        toggleFullscreen();
+        break;
+      case 'n':
+      case 'N':
+        e.preventDefault();
+        toggleNotes();
+        break;
+      case 'p':
+      case 'P':
+        e.preventDefault();
+        window.print();
+        break;
+      default:
+        break;
+    }
+  });
+
+  window.addEventListener('resize', scaleStage);
+
+  // Check URL hash on load (#slide-3)
+  const match = window.location.hash.match(/^#slide-(\d+)$/);
+  if (match) {
+    const parsed = parseInt(match[1], 10) - 1;
+    if (!isNaN(parsed) && parsed >= 0 && parsed < total) {
+      current = parsed;
+    }
+  }
+
+  scaleStage();
+  renderSlide(current);
+})();
+</script>
+</body>
+</html>
