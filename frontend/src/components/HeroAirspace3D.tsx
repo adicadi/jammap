@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Move3d, RotateCcw } from 'lucide-react';
-import type { TacticalState } from '../types';
+import { ArrowRight, Move3d, RotateCcw } from 'lucide-react';
+import type { ScenarioName, TacticalState } from '../types';
 import { SCENARIOS } from '../utils/tactical';
 
 interface HeroAirspace3DProps {
@@ -17,7 +17,7 @@ interface Vec3 {
 interface AirlinerAgent {
   callsign: string;
   fl: string;
-  y: number; // altitude in scene units
+  y: number;
   zTrack: number;
   speed: number;
   phase: number;
@@ -25,43 +25,48 @@ interface AirlinerAgent {
   degraded: boolean;
 }
 
+// Three generously spaced commercial corridors so aircraft & callsigns never collide
 const AIRLINERS: AirlinerAgent[] = [
-  { callsign: 'FIN142', fl: 'FL350', y: 1.55, zTrack: -1.65, speed: 0.22, phase: 0.12, dir: 1, degraded: true },
-  { callsign: 'DLH884', fl: 'FL370', y: 1.82, zTrack: 0.35, speed: 0.18, phase: 0.56, dir: -1, degraded: false },
-  { callsign: 'RYR291', fl: 'FL340', y: 1.42, zTrack: 1.75, speed: 0.24, phase: 0.80, dir: 1, degraded: false },
-  { callsign: 'SAS412', fl: 'FL360', y: 1.68, zTrack: -0.68, speed: 0.19, phase: 0.34, dir: 1, degraded: true },
-  { callsign: 'LOT308', fl: 'FL330', y: 1.32, zTrack: 1.12, speed: 0.21, phase: 0.18, dir: -1, degraded: false },
+  { callsign: 'FIN142', fl: 'FL350', y: 1.78, zTrack: -1.35, speed: 0.14, phase: 0.24, dir: 1, degraded: true },
+  { callsign: 'DLH884', fl: 'FL370', y: 2.02, zTrack: 0.15, speed: 0.12, phase: 0.62, dir: -1, degraded: false },
+  { callsign: 'RYR291', fl: 'FL340', y: 1.56, zTrack: 1.38, speed: 0.15, phase: 0.72, dir: 1, degraded: false },
 ];
 
+const SECTOR_EMITTERS: Record<
+  ScenarioName,
+  Array<{
+    id: string;
+    label: string;
+    kind: 'jamming' | 'spoofing';
+    x: number;
+    z: number;
+    radius: number;
+    height: number;
+  }>
+> = {
+  baltic_kaliningrad: [
+    { id: 'EMIT-01', label: 'Kaliningrad · Jammer', kind: 'jamming', x: -1.95, z: 0.42, radius: 1.28, height: 0.88 },
+    { id: 'EMIT-02', label: 'Gdansk Bay · Spoofer', kind: 'spoofing', x: 1.95, z: -0.48, radius: 0.96, height: 0.66 },
+  ],
+  black_sea: [
+    { id: 'EMIT-01', label: 'Sevastopol · Jammer', kind: 'jamming', x: -1.95, z: 0.42, radius: 1.28, height: 0.88 },
+    { id: 'EMIT-02', label: 'Kerch Strait · Spoofer', kind: 'spoofing', x: 1.95, z: -0.48, radius: 0.96, height: 0.66 },
+  ],
+  berlin_live: [
+    { id: 'EMIT-01', label: 'Berlin Sector · Jammer', kind: 'jamming', x: -1.95, z: 0.42, radius: 1.22, height: 0.84 },
+    { id: 'EMIT-02', label: 'Spree Corridor · Spoofer', kind: 'spoofing', x: 1.95, z: -0.48, radius: 0.94, height: 0.64 },
+  ],
+};
+
+// Ground sensor nodes placed outside dome cores so bearing lines read cleanly
 const GROUND_SENSORS = [
-  { id: 'Ferry-01', x: -2.45, z: 1.15, target: 0 },
-  { id: 'Port-02', x: -1.15, z: 2.05, target: 0 },
-  { id: 'Truck-04', x: 0.35, z: 1.75, target: 0 },
-  { id: 'Border-07', x: -2.15, z: -0.95, target: 0 },
-  { id: 'Vessel-03', x: 1.25, z: -1.85, target: 1 },
-  { id: 'Fleet-09', x: 2.55, z: -0.25, target: 1 },
-  { id: 'Patrol-11', x: 0.55, z: -0.35, target: 1 },
-];
-
-const EMITTERS_3D = [
-  {
-    id: 'EMIT-01',
-    label: 'Kaliningrad coast · 293 W',
-    kind: 'jamming' as const,
-    x: -1.25,
-    z: 0.45,
-    radius: 1.32,
-    height: 0.86,
-  },
-  {
-    id: 'EMIT-02',
-    label: 'Gdansk Bay · Spoofer',
-    kind: 'spoofing' as const,
-    x: 1.48,
-    z: -0.82,
-    radius: 0.88,
-    height: 0.62,
-  },
+  { x: -3.55, z: 1.15, target: 0 },
+  { x: -2.45, z: 1.95, target: 0 },
+  { x: -0.45, z: 1.65, target: 0 },
+  { x: -3.15, z: -0.95, target: 0 },
+  { x: 0.55, z: -1.65, target: 1 },
+  { x: 3.35, z: -1.25, target: 1 },
+  { x: 3.25, z: 0.95, target: 1 },
 ];
 
 function drawJetliner(
@@ -79,32 +84,32 @@ function drawJetliner(
 
   // Commercial airliner silhouette (nose pointing +X before rotation)
   ctx.beginPath();
-  ctx.moveTo(11.5, 0);
-  ctx.quadraticCurveTo(10.5, 1.3, 8.2, 1.35);
-  ctx.lineTo(3.2, 1.35);
-  ctx.lineTo(-2.6, 10.2);
-  ctx.lineTo(-4.8, 10.2);
-  ctx.lineTo(-1.8, 1.35);
-  ctx.lineTo(-7.2, 1.2);
-  ctx.lineTo(-10.0, 4.8);
-  ctx.lineTo(-11.4, 4.8);
-  ctx.lineTo(-9.8, 0.9);
-  ctx.lineTo(-10.6, 0);
-  ctx.lineTo(-9.8, -0.9);
-  ctx.lineTo(-11.4, -4.8);
-  ctx.lineTo(-10.0, -4.8);
-  ctx.lineTo(-7.2, -1.2);
-  ctx.lineTo(-1.8, -1.35);
-  ctx.lineTo(-4.8, -10.2);
-  ctx.lineTo(-2.6, -10.2);
-  ctx.lineTo(3.2, -1.35);
-  ctx.lineTo(8.2, -1.35);
-  ctx.quadraticCurveTo(10.5, -1.3, 11.5, 0);
+  ctx.moveTo(12, 0);
+  ctx.quadraticCurveTo(10.8, 1.35, 8.4, 1.4);
+  ctx.lineTo(3.2, 1.4);
+  ctx.lineTo(-2.8, 10.6);
+  ctx.lineTo(-5.0, 10.6);
+  ctx.lineTo(-1.9, 1.4);
+  ctx.lineTo(-7.4, 1.25);
+  ctx.lineTo(-10.2, 5.0);
+  ctx.lineTo(-11.6, 5.0);
+  ctx.lineTo(-10.0, 0.95);
+  ctx.lineTo(-10.8, 0);
+  ctx.lineTo(-10.0, -0.95);
+  ctx.lineTo(-11.6, -5.0);
+  ctx.lineTo(-10.2, -5.0);
+  ctx.lineTo(-7.4, -1.25);
+  ctx.lineTo(-1.9, -1.4);
+  ctx.lineTo(-5.0, -10.6);
+  ctx.lineTo(-2.8, -10.6);
+  ctx.lineTo(3.2, -1.4);
+  ctx.lineTo(8.4, -1.4);
+  ctx.quadraticCurveTo(10.8, -1.35, 12, 0);
   ctx.closePath();
 
   ctx.fillStyle = color;
   ctx.strokeStyle = '#090b0e';
-  ctx.lineWidth = 1.1;
+  ctx.lineWidth = 1.15;
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -116,11 +121,14 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
   const layerModeRef = useRef<'jammap' | 'adsb'>('jammap');
   layerModeRef.current = layerMode;
 
+  const scenarioRef = useRef<ScenarioName>(state.scenario);
+  scenarioRef.current = state.scenario;
+
   const camRef = useRef({
-    yaw: -0.46,
-    pitch: 0.48,
-    targetYaw: -0.46,
-    targetPitch: 0.48,
+    yaw: -0.22,
+    pitch: 0.42,
+    targetYaw: -0.22,
+    targetPitch: 0.42,
     dragging: false,
     lastX: 0,
     lastY: 0,
@@ -138,7 +146,7 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let rafId = 0;
-    let startTs = performance.now();
+    const startTs = performance.now();
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -158,83 +166,91 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
       const cosP = Math.cos(pitch);
       const sinP = Math.sin(pitch);
 
-      // Rotate around Y (yaw)
       const x1 = v.x * cosY - v.z * sinY;
       const z1 = v.x * sinY + v.z * cosY;
-      // Rotate around X (pitch)
       const y2 = v.y * cosP - z1 * sinP;
       const z2 = v.y * sinP + z1 * cosP;
 
-      const camDist = 9.2;
-      const fov = Math.min(w, h) * 1.18;
+      const camDist = 7.4;
+      const fov = Math.min(w * 0.92, h * 1.48);
       const persp = fov / (camDist + z2);
       return {
         x: w * 0.5 + x1 * persp,
-        y: h * 0.58 - y2 * persp,
+        y: h * 0.64 - y2 * persp,
         z: z2,
-        scale: persp / 100,
+        scale: persp / 92,
       };
     };
 
     const drawFrame = (now: number) => {
-      const t = reducedMotion ? 1.2 : (now - startTs) / 1000;
+      const t = reducedMotion ? 1.5 : (now - startTs) / 1000;
       const rect = canvas.getBoundingClientRect();
       const W = rect.width;
       const H = rect.height;
       const cam = camRef.current;
 
       if (!cam.dragging && !reducedMotion && !cam.userInteracted) {
-        cam.targetYaw = -0.46 + Math.sin(t * 0.18) * 0.16;
+        cam.targetYaw = -0.22 + Math.sin(t * 0.16) * 0.10;
       }
       cam.yaw += (cam.targetYaw - cam.yaw) * 0.08;
       cam.pitch += (cam.targetPitch - cam.pitch) * 0.08;
 
       const showGround = layerModeRef.current === 'jammap';
+      const emitters3d = SECTOR_EMITTERS[scenarioRef.current] || SECTOR_EMITTERS.baltic_kaliningrad;
 
-      // Clear obsidian backdrop
+      // Clean radial obsidian backdrop
       ctx.clearRect(0, 0, W, H);
-      const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.52, W * 0.72);
-      bgGrad.addColorStop(0, '#131922');
+      const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.55, 24, W * 0.5, H * 0.52, W * 0.7);
+      bgGrad.addColorStop(0, '#121821');
       bgGrad.addColorStop(1, '#090b0e');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
       const proj = (v: Vec3) => project(v, W, H, cam.yaw, cam.pitch);
 
-      // 1) 3D Tactical Ground Grid Plane (y = 0)
-      const gridRange = 3.2;
-      const gridStep = 0.64;
+      // 1) Wide-angle 3D Tactical Ground Grid Plane (fills stage edge-to-edge cleanly)
+      const gridX = 4.4;
+      const gridZ = 2.6;
+      const step = 0.65;
       ctx.lineWidth = 1;
-      for (let g = -gridRange; g <= gridRange + 0.01; g += gridStep) {
-        const isAxis = Math.abs(g) < 0.05;
-        ctx.strokeStyle = isAxis ? 'rgba(235, 241, 248, 0.12)' : 'rgba(235, 241, 248, 0.055)';
-        const a = proj({ x: g, y: 0, z: -gridRange });
-        const b = proj({ x: g, y: 0, z: gridRange });
+
+      for (let gx = -gridX; gx <= gridX + 0.01; gx += step) {
+        const a = proj({ x: gx, y: 0, z: -gridZ });
+        const b = proj({ x: gx, y: 0, z: gridZ });
+        const gGrad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+        gGrad.addColorStop(0, 'rgba(235, 241, 248, 0.015)');
+        gGrad.addColorStop(0.5, 'rgba(235, 241, 248, 0.065)');
+        gGrad.addColorStop(1, 'rgba(235, 241, 248, 0.025)');
+        ctx.strokeStyle = gGrad;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
-
-        const c = proj({ x: -gridRange, y: 0, z: g });
-        const d = proj({ x: gridRange, y: 0, z: g });
+      }
+      for (let gz = -gridZ; gz <= gridZ + 0.01; gz += step) {
+        const c = proj({ x: -gridX, y: 0, z: gz });
+        const d = proj({ x: gridX, y: 0, z: gz });
+        const gGrad = ctx.createLinearGradient(c.x, c.y, d.x, d.y);
+        gGrad.addColorStop(0, 'rgba(235, 241, 248, 0.015)');
+        gGrad.addColorStop(0.5, 'rgba(235, 241, 248, 0.065)');
+        gGrad.addColorStop(1, 'rgba(235, 241, 248, 0.015)');
+        ctx.strokeStyle = gGrad;
         ctx.beginPath();
         ctx.moveTo(c.x, c.y);
         ctx.lineTo(d.x, d.y);
         ctx.stroke();
       }
 
-      // Subtle Baltic coastline contour on ground plane
+      // Subtle coastline polyline on surface
       const coast: Array<[number, number]> = [
-        [-3.1, 1.4],
-        [-2.3, 1.05],
-        [-1.6, 0.88],
-        [-0.9, 0.52],
-        [-0.2, 0.72],
-        [0.55, 0.18],
-        [1.15, -0.35],
-        [1.85, -0.65],
-        [2.75, -1.2],
-        [3.1, -1.6],
+        [-4.2, 1.3],
+        [-3.0, 0.95],
+        [-1.8, 0.65],
+        [-0.5, 0.82],
+        [0.65, 0.15],
+        [1.75, -0.35],
+        [2.9, -0.78],
+        [4.1, -1.25],
       ];
       ctx.beginPath();
       coast.forEach(([cx, cz], idx) => {
@@ -243,49 +259,49 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
         else ctx.lineTo(p.x, p.y);
       });
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      // 2) Subtle FL340 Upper Airspace Reference Horizon Frame (y = 1.5)
-      const corners = [
-        proj({ x: -gridRange, y: 1.5, z: -gridRange }),
-        proj({ x: gridRange, y: 1.5, z: -gridRange }),
-        proj({ x: gridRange, y: 1.5, z: gridRange }),
-        proj({ x: -gridRange, y: 1.5, z: gridRange }),
-      ];
-      ctx.save();
-      ctx.setLineDash([4, 6]);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      corners.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.closePath();
-      ctx.stroke();
-      ctx.restore();
+      // 2) Clean Volumetric 3D RF Domes (smooth radial glow + restrained latitude contours)
+      const labelQueue: Array<{ x: number; y: number; text: string; rgb: string }> = [];
 
-      const flTag = proj({ x: -gridRange + 0.15, y: 1.54, z: -gridRange + 0.1 });
-      ctx.font = '10px "IBM Plex Mono", monospace';
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
-      ctx.fillText('FL340 · COMMERCIAL ADS-B CORRIDOR', flTag.x, flTag.y - 4);
-
-      // 3) Volumetric 3D RF Jamming & Spoofing Domes (visible brightly in Jammap mode, faint ghost in ADS-B only)
-      EMITTERS_3D.forEach((em, eIdx) => {
+      emitters3d.forEach((em, eIdx) => {
         const isJam = em.kind === 'jamming';
         const rgb = isJam ? '240, 82, 82' : '240, 165, 51';
         const alphaMult = showGround ? 1 : 0.14;
-        const pulse = reducedMotion ? 1 : 1 + Math.sin(t * 2.1 + eIdx * 1.4) * 0.035;
+        const pulse = reducedMotion ? 1 : 1 + Math.sin(t * 1.8 + eIdx * 1.4) * 0.025;
         const R = em.radius * pulse;
         const Hdome = em.height * pulse;
 
-        // Horizontal latitude rings of the 3D hemisphere dome
-        const latLevels = [0.0, 0.35, 0.68, 0.9];
-        latLevels.forEach((lvl, lIdx) => {
+        // Soft volumetric dome gradient fill
+        const domeTop = proj({ x: em.x, y: Hdome, z: em.z });
+        const domeBase = proj({ x: em.x, y: 0, z: em.z });
+        const edgePt = proj({ x: em.x + R, y: 0, z: em.z });
+        const pxRadius = Math.max(24, Math.hypot(edgePt.x - domeBase.x, edgePt.y - domeBase.y));
+
+        const domeGrad = ctx.createRadialGradient(
+          domeBase.x,
+          domeBase.y - (domeBase.y - domeTop.y) * 0.35,
+          4,
+          domeBase.x,
+          domeBase.y,
+          pxRadius,
+        );
+        domeGrad.addColorStop(0, `rgba(${rgb}, ${(0.24 * alphaMult).toFixed(3)})`);
+        domeGrad.addColorStop(0.65, `rgba(${rgb}, ${(0.09 * alphaMult).toFixed(3)})`);
+        domeGrad.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = domeGrad;
+        ctx.beginPath();
+        ctx.arc(domeBase.x, domeBase.y, pxRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3 crisp latitude contour rings + 4 subtle meridian ribs
+        [0.0, 0.42, 0.78].forEach((lvl, lIdx) => {
           const ringR = R * Math.cos(lvl * (Math.PI / 2));
           const ringY = Hdome * Math.sin(lvl * (Math.PI / 2));
           ctx.beginPath();
-          const segs = 36;
-          for (let s = 0; s <= segs; s++) {
-            const ang = (s / segs) * Math.PI * 2;
+          for (let s = 0; s <= 40; s++) {
+            const ang = (s / 40) * Math.PI * 2;
             const pt = proj({
               x: em.x + Math.cos(ang) * ringR,
               y: ringY,
@@ -295,78 +311,62 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
             else ctx.lineTo(pt.x, pt.y);
           }
           ctx.closePath();
-          if (lIdx === 0) {
-            ctx.fillStyle = `rgba(${rgb}, ${(0.12 * alphaMult).toFixed(3)})`;
-            ctx.fill();
-          }
-          ctx.strokeStyle = `rgba(${rgb}, ${((lIdx === 0 ? 0.52 : 0.32) * alphaMult).toFixed(3)})`;
-          ctx.lineWidth = lIdx === 0 ? 1.3 : 0.9;
+          ctx.strokeStyle = `rgba(${rgb}, ${((lIdx === 0 ? 0.58 : 0.26) * alphaMult).toFixed(3)})`;
+          ctx.lineWidth = lIdx === 0 ? 1.35 : 0.9;
           ctx.stroke();
         });
 
-        // Vertical meridian arches forming the 3D volumetric dome silhouette
-        const meridians = 6;
-        for (let m = 0; m < meridians; m++) {
-          const phi = (m / meridians) * Math.PI;
+        for (let m = 0; m < 4; m++) {
+          const phi = (m / 4) * Math.PI;
           ctx.beginPath();
           for (let s = 0; s <= 20; s++) {
-            const theta = (s / 20) * Math.PI; // 0 -> pi arch
-            const localR = R * Math.cos(theta);
-            const localY = Hdome * Math.sin(theta);
+            const theta = (s / 20) * Math.PI;
             const pt = proj({
-              x: em.x + Math.cos(phi) * localR,
-              y: localY,
-              z: em.z + Math.sin(phi) * localR,
+              x: em.x + Math.cos(phi) * R * Math.cos(theta),
+              y: Hdome * Math.sin(theta),
+              z: em.z + Math.sin(phi) * R * Math.cos(theta),
             });
             if (s === 0) ctx.moveTo(pt.x, pt.y);
             else ctx.lineTo(pt.x, pt.y);
           }
-          ctx.strokeStyle = `rgba(${rgb}, ${(0.28 * alphaMult).toFixed(3)})`;
-          ctx.lineWidth = 0.9;
+          ctx.strokeStyle = `rgba(${rgb}, ${(0.22 * alphaMult).toFixed(3)})`;
+          ctx.lineWidth = 0.85;
           ctx.stroke();
         }
 
-        // Core emitter beacon on surface
-        const core = proj({ x: em.x, y: 0.04, z: em.z });
+        // Core surface emitter reticle
         if (showGround) {
           ctx.beginPath();
-          ctx.arc(core.x, core.y, 8, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(${rgb}, 0.85)`;
+          ctx.arc(domeBase.x, domeBase.y, 7.5, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${rgb}, 0.9)`;
           ctx.lineWidth = 1.4;
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.arc(core.x, core.y, 3.6, 0, Math.PI * 2);
+          ctx.arc(domeBase.x, domeBase.y, 3.2, 0, Math.PI * 2);
           ctx.fillStyle = `rgb(${rgb})`;
           ctx.fill();
 
-          // Label pill
-          ctx.font = '500 10px "IBM Plex Mono", monospace';
-          const lbl = `${em.id} · ${em.label}`;
-          const tw = ctx.measureText(lbl).width;
-          ctx.fillStyle = 'rgba(9, 11, 14, 0.86)';
-          ctx.strokeStyle = `rgba(${rgb}, 0.55)`;
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.roundRect(core.x - tw / 2 - 6, core.y + 12, tw + 12, 18, 4);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#f2f5f9';
-          ctx.fillText(lbl, core.x - tw / 2, core.y + 24);
+          // Queue callout pill cleanly ABOVE the dome apex so zero ground sensors touch it!
+          labelQueue.push({
+            x: domeTop.x,
+            y: domeTop.y - 16,
+            text: `${em.id} · ${em.label}`,
+            rgb,
+          });
         }
       });
 
-      // 4) Ground Sensors + Dashed Triangulation Bearing Vectors (Jammap mode)
+      // 3) Ground Sensor Nodes + Dashed Triangulation Vectors
       if (showGround) {
         GROUND_SENSORS.forEach((node) => {
-          const em = EMITTERS_3D[node.target];
-          const pNode = proj({ x: node.x, y: 0.03, z: node.z });
-          const pEm = proj({ x: em.x, y: 0.04, z: em.z });
+          const em = emitters3d[node.target];
+          const pNode = proj({ x: node.x, y: 0.02, z: node.z });
+          const pEm = proj({ x: em.x, y: 0.02, z: em.z });
 
           ctx.save();
           ctx.setLineDash([4, 4]);
-          ctx.strokeStyle =
-            em.kind === 'jamming' ? 'rgba(240, 165, 51, 0.58)' : 'rgba(240, 165, 51, 0.48)';
+          ctx.strokeStyle = 'rgba(240, 165, 51, 0.45)';
           ctx.lineWidth = 1.1;
           ctx.beginPath();
           ctx.moveTo(pNode.x, pNode.y);
@@ -374,60 +374,58 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
           ctx.stroke();
           ctx.restore();
 
-          // Ground hardware ring + amber core
           ctx.beginPath();
-          ctx.arc(pNode.x, pNode.y, 5.2, 0, Math.PI * 2);
+          ctx.arc(pNode.x, pNode.y, 4.5, 0, Math.PI * 2);
           ctx.fillStyle = '#0d1014';
           ctx.strokeStyle = '#f0a533';
-          ctx.lineWidth = 1.5;
+          ctx.lineWidth = 1.4;
           ctx.fill();
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.arc(pNode.x, pNode.y, 2.1, 0, Math.PI * 2);
+          ctx.arc(pNode.x, pNode.y, 1.8, 0, Math.PI * 2);
           ctx.fillStyle = '#f0a533';
           ctx.fill();
         });
       }
 
-      // 5) Real Commercial Airliners Cruising at FL330-FL370 with Vertical Altitude Stems
+      // 4) Commercial Airliners at FL340-FL370 (well above domes, crisp silhouettes)
       const projectedPlanes = AIRLINERS.map((ac) => {
         const u = ((ac.phase + t * ac.speed * 0.14) % 1 + 1) % 1;
-        const x = ac.dir === 1 ? -3.0 + u * 6.0 : 3.0 - u * 6.0;
-        const xPrev = x - ac.dir * 0.95;
-        const xNext = x + ac.dir * 0.25;
+        const x = ac.dir === 1 ? -3.8 + u * 7.6 : 3.8 - u * 7.6;
+        const xTail = Math.max(-4.1, Math.min(4.1, x - ac.dir * 1.45));
+        const xAhead = x + ac.dir * 0.3;
         const pAir = proj({ x, y: ac.y, z: ac.zTrack });
         const pGnd = proj({ x, y: 0, z: ac.zTrack });
-        const pTail = proj({ x: Math.max(-3.1, Math.min(3.1, xPrev)), y: ac.y, z: ac.zTrack });
-        const pAhead = proj({ x: xNext, y: ac.y, z: ac.zTrack });
+        const pTail = proj({ x: xTail, y: ac.y, z: ac.zTrack });
+        const pAhead = proj({ x: xAhead, y: ac.y, z: ac.zTrack });
         const screenAngle = Math.atan2(pAhead.y - pAir.y, pAhead.x - pAir.x);
         return { ac, pAir, pGnd, pTail, screenAngle };
-      }).sort((a, b) => b.pAir.z - a.pAir.z); // Painter's algorithm back-to-front
+      }).sort((a, b) => b.pAir.z - a.pAir.z);
 
       projectedPlanes.forEach(({ ac, pAir, pGnd, pTail, screenAngle }) => {
         const planeColor = ac.degraded ? '#f0a533' : '#38bdf8';
 
-        // Ground shadow dot
+        // Ground shadow dot + vertical altitude drop stem
         ctx.beginPath();
-        ctx.arc(pGnd.x, pGnd.y, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = ac.degraded ? 'rgba(240, 165, 51, 0.45)' : 'rgba(56, 189, 248, 0.38)';
+        ctx.arc(pGnd.x, pGnd.y, 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = ac.degraded ? 'rgba(240, 165, 51, 0.42)' : 'rgba(56, 189, 248, 0.35)';
         ctx.fill();
 
-        // Vertical altitude drop stem
         const stemGrad = ctx.createLinearGradient(pAir.x, pAir.y, pGnd.x, pGnd.y);
-        stemGrad.addColorStop(0, ac.degraded ? 'rgba(240, 165, 51, 0.72)' : 'rgba(56, 189, 248, 0.52)');
-        stemGrad.addColorStop(1, 'rgba(255, 255, 255, 0.05)');
+        stemGrad.addColorStop(0, ac.degraded ? 'rgba(240, 165, 51, 0.62)' : 'rgba(56, 189, 248, 0.45)');
+        stemGrad.addColorStop(1, 'rgba(255, 255, 255, 0.03)');
         ctx.strokeStyle = stemGrad;
-        ctx.lineWidth = 1.1;
+        ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(pAir.x, pAir.y);
         ctx.lineTo(pGnd.x, pGnd.y);
         ctx.stroke();
 
-        // High-altitude flight trail
+        // Contrail wake
         const trailGrad = ctx.createLinearGradient(pAir.x, pAir.y, pTail.x, pTail.y);
-        trailGrad.addColorStop(0, ac.degraded ? 'rgba(240, 165, 51, 0.85)' : 'rgba(56, 189, 248, 0.75)');
-        trailGrad.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
+        trailGrad.addColorStop(0, ac.degraded ? 'rgba(240, 165, 51, 0.82)' : 'rgba(56, 189, 248, 0.74)');
+        trailGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.strokeStyle = trailGrad;
         ctx.lineWidth = ac.degraded ? 1.8 : 1.3;
         ctx.beginPath();
@@ -435,14 +433,36 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
         ctx.lineTo(pAir.x, pAir.y);
         ctx.stroke();
 
-        // Proper commercial jetliner silhouette
-        drawJetliner(ctx, pAir.x, pAir.y, screenAngle, Math.max(0.75, Math.min(1.15, pAir.scale * 1.18)), planeColor);
+        // Commercial jetliner silhouette
+        drawJetliner(ctx, pAir.x, pAir.y, screenAngle, Math.max(0.88, Math.min(1.25, pAir.scale * 1.1)), planeColor);
 
-        // Callsign + FL label
-        ctx.font = '10px "IBM Plex Mono", monospace';
+        // Crisp pill-less callsign tag offset cleanly above plane
+        ctx.font = '500 10px "IBM Plex Mono", monospace';
         const tag = ac.degraded ? `${ac.callsign} · NIC<7` : `${ac.callsign} · ${ac.fl}`;
-        ctx.fillStyle = ac.degraded ? '#f0a533' : '#a4b0bf';
-        ctx.fillText(tag, pAir.x + 12, pAir.y - 6);
+        ctx.fillStyle = ac.degraded ? '#f0a533' : '#cbd5e1';
+        ctx.fillText(tag, pAir.x - ctx.measureText(tag).width / 2, pAir.y - 14);
+      });
+
+      // 5) FINAL PASS: Emitter labels drawn cleanly ON TOP of everything (zero collisions!)
+      labelQueue.forEach(({ x, y, text, rgb }) => {
+        ctx.font = '500 10px "IBM Plex Mono", monospace';
+        const tw = ctx.measureText(text).width;
+        const padX = 8;
+        const boxW = tw + padX * 2;
+        const boxH = 20;
+        const bx = Math.max(12, Math.min(W - boxW - 12, x - boxW / 2));
+        const by = Math.max(54, Math.min(H - 60, y - boxH / 2));
+
+        ctx.fillStyle = 'rgba(9, 11, 14, 0.92)';
+        ctx.strokeStyle = `rgba(${rgb}, 0.55)`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, boxW, boxH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f2f5f9';
+        ctx.fillText(text, bx + padX, by + 13.5);
       });
 
       if (!reducedMotion) {
@@ -474,8 +494,8 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
     const dy = e.clientY - cam.lastY;
     cam.lastX = e.clientX;
     cam.lastY = e.clientY;
-    cam.targetYaw += dx * 0.007;
-    cam.targetPitch = Math.max(0.18, Math.min(1.05, cam.targetPitch + dy * 0.006));
+    cam.targetYaw += dx * 0.0065;
+    cam.targetPitch = Math.max(0.22, Math.min(0.95, cam.targetPitch + dy * 0.0055));
   };
 
   const handlePointerUp = () => {
@@ -483,8 +503,8 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
   };
 
   const resetCamera = () => {
-    camRef.current.targetYaw = -0.46;
-    camRef.current.targetPitch = 0.48;
+    camRef.current.targetYaw = -0.22;
+    camRef.current.targetPitch = 0.42;
     camRef.current.userInteracted = false;
   };
 
@@ -517,7 +537,6 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
           onPointerCancel={handlePointerUp}
         />
 
-        {/* Top-left interactive mode flip inside 3D scene */}
         <div className="hero-3d-overlay-top">
           <div className="hero-3d-switcher" role="group" aria-label="Toggle 3D airspace layers">
             <button
@@ -547,7 +566,6 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
           </button>
         </div>
 
-        {/* Bottom-left drag hint & status */}
         <div className="hero-3d-overlay-bottom">
           <span className="hero-3d-hint mono">
             <Move3d size={13} strokeWidth={1.5} />
@@ -555,6 +573,7 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
           </span>
           <button type="button" className="btn btn-sm" onClick={onOpenLive}>
             <span>Launch full 3D map</span>
+            <ArrowRight size={13} strokeWidth={1.5} />
           </button>
         </div>
       </div>
