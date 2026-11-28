@@ -1,0 +1,9 @@
+{
+  "name": "JAMMAP Field EW Sensor",
+  "short_name": "JAMMAP Sensor",
+  "start_url": "/sensor",
+  "display": "standalone",
+  "background_color": "#070b12",
+  "theme_color": "#070b12",
+  "description": "Crowdsourced terrestrial GNSS Electronic Warfare sensor & store-and-forward node"
+}
