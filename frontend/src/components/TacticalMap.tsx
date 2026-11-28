@@ -605,7 +605,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     const group = nodeGroupRef.current;
     if (!group) return;
     group.clearLayers();
-    if (adsbOnly || !layers.nodes) return;
+    if (adsbOnly || (!layers.nodes && !realOnly)) return;
 
     const palette = DATA_PALETTE;
     const activeEmitterNodeIds = new Set(
@@ -689,9 +689,21 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     });
   }, [nodes, emitters, layers.nodes, realOnly, adsbOnly, selected, onSelectNode]);
 
-  const realHardwareCount = nodes.filter((n) => isHardwareNode(n)).length;
+  const realHardwareNodes = nodes.filter((n) => isHardwareNode(n));
+  const realHardwareCount = realHardwareNodes.length;
   const hiddenByAdsbCount = emitters.filter((e) => !e.aircraft_visible).length;
   const palette = DATA_PALETTE;
+
+  const flyToRealHardware = () => {
+    const map = mapRef.current;
+    if (!map || realHardwareNodes.length === 0) return;
+    if (realHardwareNodes.length === 1) {
+      map.flyTo([realHardwareNodes[0].lat, realHardwareNodes[0].lon], 14, { duration: 0.7 });
+      return;
+    }
+    const bounds = L.latLngBounds(realHardwareNodes.map((n) => [n.lat, n.lon] as [number, number]));
+    map.fitBounds(bounds.pad(0.35), { maxZoom: 15, animate: true });
+  };
 
   return (
     <div className={`map-stage ${injectMode ? 'inject-crosshair' : ''} ${view3d ? 'stage-3d' : ''}`}>
@@ -831,18 +843,43 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                 type="checkbox"
                 className="layer-toggle-checkbox"
                 checked={realOnly}
-                onChange={(e) => onToggleRealOnly(e.target.checked)}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  onToggleRealOnly(next);
+                  if (next) {
+                    setLayers((prev) => ({ ...prev, nodes: true, emitters: true }));
+                    window.setTimeout(flyToRealHardware, 50);
+                  }
+                }}
               />
               <span>Real phones only</span>
             </span>
-            <span
-              className="mono"
-              style={{
-                fontSize: 12,
-                color: realHardwareCount > 0 ? 'var(--nominal)' : 'var(--fg-muted)',
-              }}
-            >
-              {realHardwareCount}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {realHardwareCount > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ height: 22, padding: '0 6px', fontSize: 11 }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLayers((prev) => ({ ...prev, nodes: true, emitters: true }));
+                    flyToRealHardware();
+                  }}
+                  title="Center map on connected real phones"
+                >
+                  Locate
+                </button>
+              )}
+              <span
+                className="mono"
+                style={{
+                  fontSize: 12,
+                  color: realHardwareCount > 0 ? 'var(--nominal)' : 'var(--fg-muted)',
+                }}
+              >
+                {realHardwareCount}
+              </span>
             </span>
           </label>
 
