@@ -6,56 +6,43 @@
 <title>Jammap — EDTH Berlin 2026</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62.5..125,400..600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --outer-bg: #dcdcd5;
-    --bg: #ecece7;
-    --surface: #f4f4f0;
-    --inset: #e3e3dc;
-    --ink: #121417;
-    --ink-2: #4a5058;
-    --ink-3: #697079;
-    --rule: rgba(18, 20, 23, 0.14);
-    --rule-strong: rgba(18, 20, 23, 0.85);
-    --accent: #c83219;
-    --accent-text: #b02812;
-    --accent-tint: rgba(200, 50, 25, 0.08);
-    --data-spoof: #a66a10;
-    --data-spoof-tint: rgba(166, 106, 16, 0.09);
-    --data-nominal: #256f4d;
-    --data-nominal-tint: rgba(37, 111, 77, 0.08);
-    --data-multipath: #697079;
-    --data-multipath-tint: rgba(105, 112, 121, 0.10);
-    --chart-water: #e6e8e4;
-    --chart-land: #dadbd4;
-    --font-display: "Archivo", "Arial Narrow", "Helvetica Neue", system-ui, -apple-system, sans-serif;
-    --font-sans: "Archivo", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  }
+    --hud: #0f0f10;
+    --bg: #141415;
+    --surface: #19191b;
+    --raised: #232325;
+    --rule: rgba(237, 237, 237, 0.09);
+    --rule-strong: rgba(237, 237, 237, 0.22);
 
-  html[data-theme="night"] {
-    --outer-bg: #090a0c;
-    --bg: #111316;
-    --surface: #171a1f;
-    --inset: #1f2329;
-    --ink: #e8e8e3;
-    --ink-2: #a1a6ae;
-    --ink-3: #787e88;
-    --rule: rgba(232, 232, 227, 0.12);
-    --rule-strong: rgba(232, 232, 227, 0.78);
-    --accent: #e04f36;
-    --accent-text: #eb664f;
-    --accent-tint: rgba(224, 79, 54, 0.13);
-    --data-spoof: #d49635;
-    --data-spoof-tint: rgba(212, 150, 53, 0.13);
-    --data-nominal: #4aa378;
-    --data-nominal-tint: rgba(74, 163, 120, 0.12);
-    --data-multipath: #8f96a0;
-    --data-multipath-tint: rgba(143, 150, 160, 0.13);
-    --chart-water: #14171b;
-    --chart-land: #21262d;
+    --ink: #ededed;
+    --ink-2: #a1a1a6;
+    --ink-3: #85858b;
+
+    --accent: #e09f3e;
+    --accent-tint: rgba(224, 159, 62, 0.11);
+
+    --data-jam: #e5484d;
+    --data-jam-tint: rgba(229, 72, 77, 0.12);
+    --data-spoof: #e09f3e;
+    --data-spoof-tint: rgba(224, 159, 62, 0.11);
+    --data-nominal: #4cc38a;
+    --data-nominal-tint: rgba(76, 195, 138, 0.10);
+    --data-multipath: #85858b;
+    --data-multipath-tint: rgba(133, 133, 139, 0.11);
+
+    --chart-water: #0f0f10;
+    --chart-land: #1f1f22;
+
+    --r-card: 8px;
+    --r-control: 6px;
+    --r-keycap: 4px;
+
+    --font-sans: "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   * {
@@ -67,15 +54,15 @@
   html, body {
     width: 100%;
     height: 100%;
-    background-color: var(--outer-bg);
+    background-color: var(--hud);
     color: var(--ink);
     font-family: var(--font-sans);
     font-weight: 400;
     font-stretch: 100%;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
     user-select: none;
-    transition: background-color 180ms var(--ease), color 180ms var(--ease);
   }
 
   .deck-viewport {
@@ -84,8 +71,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--outer-bg);
-    transition: background-color 180ms var(--ease);
+    background-color: var(--hud);
   }
 
   .stage-shell {
@@ -96,55 +82,13 @@
     background-color: var(--bg);
     border: 1px solid var(--rule);
     overflow: hidden;
-    transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
-  }
-
-  /* Quiet top-right theme toggle */
-  .theme-toggle {
-    position: absolute;
-    top: 20px;
-    right: 56px;
-    z-index: 24;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 28px;
-    padding: 0 12px;
-    border-radius: 6px;
-    border: 1px solid var(--rule);
-    background-color: var(--surface);
-    color: var(--ink-2);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 400;
-    cursor: pointer;
-    transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
-  }
-
-  .theme-toggle:hover {
-    color: var(--ink);
-    border-color: var(--rule-strong);
-  }
-
-  .theme-toggle:focus-visible,
-  .hud-btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .theme-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background-color: var(--ink);
-    flex-shrink: 0;
   }
 
   /* Slides */
   .slide {
     position: absolute;
-    inset: 0 0 40px 0;
-    padding: 36px 56px 28px 56px;
+    inset: 0 0 44px 0;
+    padding: 32px 56px 24px 56px;
     display: none;
     flex-direction: column;
     z-index: 2;
@@ -152,11 +96,11 @@
 
   .slide.active {
     display: flex;
-    animation: slideEnter 180ms var(--ease);
+    animation: slideEnter 220ms var(--ease);
   }
 
   @keyframes slideEnter {
-    from { opacity: 0; transform: translateY(4px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
@@ -166,22 +110,39 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .slide-top {
+  .slide-top,
+  .cover-top {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--rule);
     margin-bottom: 20px;
-    padding-right: 132px;
+  }
+
+  .cover-top {
+    margin-bottom: 0;
   }
 
   .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     font-family: var(--font-mono);
     font-size: 13px;
     font-weight: 500;
-    color: var(--accent-text);
+    color: var(--accent);
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
+
+  .kicker::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    background-color: var(--accent);
+    flex-shrink: 0;
   }
 
   .slide-meta {
@@ -190,40 +151,31 @@
     font-weight: 400;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
   }
 
   h1.slide-title {
-    font-family: var(--font-display);
-    font-stretch: 72%;
+    font-family: var(--font-sans);
     font-weight: 600;
-    font-size: 48px;
-    line-height: 0.96;
+    font-size: 38px;
+    line-height: 1.1;
     letter-spacing: -0.025em;
     color: var(--ink);
     margin-bottom: 20px;
   }
 
   .lead {
-    font-size: 16px;
-    line-height: 1.48;
+    font-size: 15px;
+    line-height: 1.52;
     color: var(--ink-2);
-    max-width: 780px;
+    max-width: 720px;
   }
 
   /* Cover */
-  .cover-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--rule);
-    padding-right: 132px;
-  }
-
   .cover-grid {
     flex: 1;
     display: grid;
-    grid-template-columns: 1.1fr 0.9fr;
+    grid-template-columns: 1.08fr 0.92fr;
     gap: 48px;
     align-items: center;
     min-height: 0;
@@ -234,36 +186,52 @@
     flex-direction: column;
     justify-content: space-between;
     height: 100%;
-    padding: 28px 0 8px 0;
+    padding: 36px 0 8px 0;
+  }
+
+  .cover-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    margin-bottom: 12px;
   }
 
   .cover-wordmark {
-    font-family: var(--font-display);
-    font-stretch: 72%;
+    font-family: var(--font-sans);
     font-weight: 600;
-    font-size: 108px;
-    line-height: 0.9;
+    font-size: 76px;
+    line-height: 0.98;
     letter-spacing: -0.03em;
     color: var(--ink);
     margin-bottom: 20px;
   }
 
   .cover-thesis {
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 400;
-    line-height: 1.3;
-    color: var(--ink);
-    max-width: 560px;
-    margin-bottom: 28px;
+    line-height: 1.42;
+    color: var(--ink-2);
+    max-width: 520px;
+    margin-bottom: 32px;
   }
 
   .cover-specs {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    border-top: 1px solid var(--rule-strong);
-    border-bottom: 1px solid var(--rule);
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
     padding: 16px 0;
-    gap: 20px;
+  }
+
+  .cover-spec-cell {
+    padding: 0 20px;
+    border-right: 1px solid var(--rule);
+  }
+
+  .cover-spec-cell:last-child {
+    border-right: none;
   }
 
   .spec-k {
@@ -277,7 +245,7 @@
     font-size: 14px;
     font-weight: 500;
     color: var(--ink);
-    line-height: 1.3;
+    line-height: 1.35;
   }
 
   .cover-footer {
@@ -285,32 +253,42 @@
     font-size: 12px;
     color: var(--ink-3);
     padding-top: 16px;
+    border-top: 1px solid var(--rule);
   }
 
   .plate-frame {
     background-color: var(--surface);
     border: 1px solid var(--rule-strong);
+    border-radius: var(--r-card);
     padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .plate-frame svg,
+  .diagram-frame svg {
+    display: block;
+    min-height: 0;
+    max-height: 100%;
   }
 
   .plate-caption {
     display: flex;
     justify-content: space-between;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
     color: var(--ink-3);
     border-top: 1px solid var(--rule);
-    padding-top: 8px;
+    padding-top: 10px;
   }
 
   /* Split & Grid Helpers */
   .split {
     flex: 1;
     display: grid;
-    gap: 36px;
+    gap: 28px;
     min-height: 0;
     align-items: stretch;
   }
@@ -324,32 +302,38 @@
   }
 
   .split-market {
-    grid-template-columns: 1.24fr 0.76fr;
+    grid-template-columns: 1.22fr 0.78fr;
   }
 
-  /* Editorial Ruled Tables */
-  .ruled-table {
+  /* Instrument Data Tables */
+  .table-card {
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
+    overflow: hidden;
+  }
+
+  .data-table {
     width: 100%;
     border-collapse: collapse;
-    border-top: 1px solid var(--rule-strong);
-    border-bottom: 1px solid var(--rule-strong);
   }
 
-  .ruled-table th,
-  .ruled-table td {
+  .data-table th,
+  .data-table td {
     text-align: left;
-    padding: 12px 12px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--rule);
     vertical-align: top;
-    font-size: 14px;
-    line-height: 1.38;
+    font-size: 13.5px;
+    line-height: 1.4;
   }
 
-  .ruled-table tr:last-child td {
+  .data-table tr:last-child td {
     border-bottom: none;
   }
 
-  .ruled-table th {
+  .data-table th {
+    background-color: var(--raised);
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 500;
@@ -357,51 +341,53 @@
     border-bottom: 1px solid var(--rule-strong);
   }
 
-  .ruled-table td:first-child {
+  .data-table td:first-child {
     font-family: var(--font-mono);
     font-size: 12px;
     color: var(--ink-3);
     white-space: nowrap;
   }
 
-  .ruled-table td {
+  .data-table td {
     color: var(--ink-2);
   }
 
-  .ruled-table td.emphasis,
-  .ruled-table th.emphasis {
-    color: var(--ink);
-    background-color: var(--surface);
-  }
-
-  .ruled-table th.emphasis {
-    color: var(--accent-text);
+  .data-table th.emphasis {
+    color: var(--accent);
+    background-color: var(--raised);
     border-top: 2px solid var(--accent);
   }
 
-  .ruled-table td.emphasis {
+  .data-table td.emphasis {
+    color: var(--ink);
     font-weight: 500;
+    background-color: var(--accent-tint);
   }
 
-  /* Ruled Lists (Slide 3, 4, 6) */
-  .ruled-rows {
-    border-top: 1px solid var(--rule-strong);
+  /* Signal Cards (Slide 3) */
+  .signal-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
 
-  .ruled-row {
+  .signal-card {
     display: grid;
-    grid-template-columns: 56px 200px 1fr;
+    grid-template-columns: 44px 212px 1fr;
     gap: 20px;
     align-items: baseline;
-    padding: 16px 0;
-    border-bottom: 1px solid var(--rule);
+    padding: 16px 20px;
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
   }
 
   .row-idx {
     font-family: var(--font-mono);
     font-size: 13px;
     font-weight: 500;
-    color: var(--accent-text);
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
   }
 
   .row-key {
@@ -412,8 +398,8 @@
   }
 
   .row-desc {
-    font-size: 15px;
-    line-height: 1.42;
+    font-size: 14.5px;
+    line-height: 1.48;
     color: var(--ink-2);
   }
 
@@ -425,9 +411,10 @@
   /* OPSEC Callout Box */
   .opsec-box {
     margin-top: auto;
-    background-color: var(--surface);
+    background-color: var(--raised);
     border: 1px solid var(--rule-strong);
-    border-left: 4px solid var(--accent);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--r-card);
     padding: 20px 24px;
     display: grid;
     grid-template-columns: 1.15fr 0.85fr;
@@ -439,16 +426,16 @@
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 500;
-    color: var(--accent-text);
+    color: var(--accent);
     margin-bottom: 8px;
   }
 
   .opsec-headline {
-    font-family: var(--font-display);
-    font-stretch: 82%;
-    font-weight: 600;
-    font-size: 22px;
-    line-height: 1.18;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 19px;
+    line-height: 1.32;
+    letter-spacing: -0.01em;
     color: var(--ink);
   }
 
@@ -462,32 +449,47 @@
   }
 
   .opsec-list li {
-    font-size: 14px;
-    line-height: 1.38;
+    position: relative;
+    padding-left: 14px;
+    font-size: 13.5px;
+    line-height: 1.42;
     color: var(--ink-2);
+  }
+
+  .opsec-list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    width: 4px;
+    height: 4px;
+    border-radius: 1px;
+    background-color: var(--accent);
   }
 
   /* Side explanation stack (Slide 4) */
   .side-stack {
     display: flex;
     flex-direction: column;
-    border-top: 1px solid var(--rule-strong);
+    gap: 12px;
   }
 
   .side-item {
-    padding: 16px 0;
-    border-bottom: 1px solid var(--rule);
     flex: 1;
+    padding: 16px 20px;
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
     display: flex;
     flex-direction: column;
     justify-content: center;
+    gap: 8px;
   }
 
   .side-item-head {
     display: flex;
     align-items: baseline;
-    gap: 12px;
-    margin-bottom: 6px;
+    gap: 10px;
   }
 
   .side-item-title {
@@ -497,8 +499,8 @@
   }
 
   .side-item-body {
-    font-size: 14px;
-    line-height: 1.44;
+    font-size: 13.5px;
+    line-height: 1.48;
     color: var(--ink-2);
   }
 
@@ -507,60 +509,72 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    border-top: 1px solid var(--rule-strong);
+    gap: 12px;
+    min-height: 0;
   }
 
   .demo-row {
     flex: 1;
     display: grid;
-    grid-template-columns: 64px 320px 1fr 224px;
-    gap: 24px;
+    grid-template-columns: 52px 292px 1fr 228px;
+    gap: 20px;
     align-items: center;
-    border-bottom: 1px solid var(--rule);
-    padding: 12px 0;
+    padding: 16px 24px;
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
   }
 
   .demo-num {
     font-family: var(--font-mono);
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 500;
-    color: var(--accent-text);
+    color: var(--accent);
     line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
 
   .demo-title {
-    font-family: var(--font-display);
-    font-stretch: 82%;
-    font-weight: 600;
-    font-size: 21px;
-    line-height: 1.15;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 17px;
+    line-height: 1.28;
     color: var(--ink);
   }
 
   .demo-desc {
-    font-size: 14px;
-    line-height: 1.42;
+    font-size: 13.5px;
+    line-height: 1.46;
     color: var(--ink-2);
   }
 
   .demo-endpoint {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    background-color: var(--raised);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-keycap);
     font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--ink-3);
-    text-align: right;
+    font-size: 11.5px;
+    color: var(--ink-2);
+    white-space: nowrap;
   }
 
   /* Market Right Column (Slide 7) */
   .pillar-stack {
     display: flex;
     flex-direction: column;
-    border-top: 1px solid var(--rule-strong);
+    gap: 16px;
   }
 
   .pillar-block {
     flex: 1;
-    padding: 20px 0;
-    border-bottom: 1px solid var(--rule);
+    padding: 20px 24px;
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -570,23 +584,23 @@
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 500;
-    color: var(--accent-text);
+    color: var(--accent);
     margin-bottom: 8px;
   }
 
   .pillar-title {
-    font-family: var(--font-display);
-    font-stretch: 82%;
-    font-weight: 600;
-    font-size: 22px;
-    line-height: 1.14;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 19px;
+    line-height: 1.24;
+    letter-spacing: -0.01em;
     color: var(--ink);
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
 
   .pillar-body {
-    font-size: 14px;
-    line-height: 1.44;
+    font-size: 13.5px;
+    line-height: 1.5;
     color: var(--ink-2);
   }
 
@@ -594,53 +608,86 @@
   .proof-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    border-top: 1px solid var(--rule-strong);
-    border-left: 1px solid var(--rule);
-    background-color: var(--surface);
-    margin-bottom: 24px;
+    gap: 12px;
+    margin-bottom: 16px;
   }
 
   .proof-cell {
-    padding: 20px;
-    border-right: 1px solid var(--rule);
-    border-bottom: 1px solid var(--rule);
+    padding: 16px 20px;
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .proof-num {
     font-family: var(--font-mono);
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 500;
-    line-height: 1.05;
+    line-height: 1.1;
     color: var(--ink);
+    font-variant-numeric: tabular-nums;
   }
 
   .proof-num.accent {
-    color: var(--accent-text);
+    color: var(--accent);
   }
 
   .proof-label {
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 500;
     color: var(--ink);
   }
 
   .proof-detail {
     font-size: 13px;
-    line-height: 1.4;
+    line-height: 1.44;
     color: var(--ink-2);
   }
 
   .ask-strip {
     margin-top: auto;
-    border-top: 2px solid var(--rule-strong);
-    padding-top: 14px;
+    background-color: var(--surface);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-card);
+    padding: 14px 20px;
     display: grid;
-    grid-template-columns: 150px repeat(3, 1fr) 208px;
+    grid-template-columns: 136px repeat(3, 1fr) 220px;
     gap: 20px;
     align-items: center;
+  }
+
+  .ask-heading {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    font-size: 24px;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .ask-sub {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-top: 4px;
+  }
+
+  .ask-item-k {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+
+  .ask-item-v {
+    font-size: 13.5px;
+    line-height: 1.38;
+    color: var(--ink);
+    font-weight: 400;
   }
 
   .slide-qr-box {
@@ -648,15 +695,16 @@
     align-items: center;
     gap: 12px;
     padding: 8px 10px;
-    background-color: var(--surface);
+    background-color: var(--bg);
     border: 1px solid var(--rule-strong);
+    border-radius: var(--r-card);
   }
 
   .slide-qr-svg {
     width: 68px;
     height: 68px;
     flex-shrink: 0;
-    border: 1px solid rgba(18, 20, 23, 0.16);
+    border-radius: var(--r-keycap);
     background-color: #f4f4f0;
     display: block;
   }
@@ -672,7 +720,7 @@
     font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 500;
-    color: var(--accent-text);
+    color: var(--accent);
   }
 
   .slide-qr-url {
@@ -688,52 +736,21 @@
     line-height: 1.3;
   }
 
-  .ask-heading {
-    font-family: var(--font-display);
-    font-stretch: 72%;
-    font-weight: 600;
-    font-size: 32px;
-    line-height: 0.96;
-    color: var(--ink);
-  }
-
-  .ask-sub {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--ink-3);
-    margin-top: 4px;
-  }
-
-  .ask-item-k {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--accent-text);
-    margin-bottom: 4px;
-  }
-
-  .ask-item-v {
-    font-size: 14px;
-    line-height: 1.38;
-    color: var(--ink);
-    font-weight: 500;
-  }
-
   /* Appendix Q&A Grid (Slide 9) */
   .qa-grid {
     flex: 1;
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr 1fr;
-    border-top: 1px solid var(--rule-strong);
-    border-left: 1px solid var(--rule);
-    background-color: var(--surface);
+    gap: 16px;
+    min-height: 0;
   }
 
   .qa-cell {
     padding: 24px;
-    border-right: 1px solid var(--rule);
-    border-bottom: 1px solid var(--rule);
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-card);
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -743,28 +760,29 @@
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 500;
-    color: var(--accent-text);
+    color: var(--accent);
   }
 
   .qa-q {
-    font-family: var(--font-display);
-    font-stretch: 82%;
-    font-weight: 600;
-    font-size: 22px;
-    line-height: 1.12;
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-size: 20px;
+    line-height: 1.22;
+    letter-spacing: -0.01em;
     color: var(--ink);
   }
 
   .qa-a {
     font-size: 14px;
-    line-height: 1.48;
+    line-height: 1.52;
     color: var(--ink-2);
   }
 
   /* Diagram frame */
   .diagram-frame {
     background-color: var(--surface);
-    border: 1px solid var(--rule);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-card);
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -779,7 +797,7 @@
     font-family: var(--font-mono);
     font-size: 12px;
     color: var(--ink-3);
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
 
   .diagram-bar strong {
@@ -803,9 +821,10 @@
     position: absolute;
     left: 56px;
     right: 56px;
-    bottom: 52px;
-    background-color: var(--surface);
+    bottom: 56px;
+    background-color: var(--raised);
     border: 1px solid var(--rule-strong);
+    border-radius: var(--r-card);
     padding: 16px 20px;
     z-index: 30;
     display: none;
@@ -819,29 +838,29 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 8px;
-    margin-bottom: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
     border-bottom: 1px solid var(--rule);
     font-family: var(--font-mono);
     font-size: 12px;
-    color: var(--accent-text);
+    color: var(--accent);
   }
 
   .notes-body {
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.54;
     color: var(--ink);
     user-select: text;
   }
 
-  /* Bottom HUD */
+  /* Bottom Instrument HUD */
   .deck-hud {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 40px;
-    background-color: var(--bg);
+    height: 44px;
+    background-color: var(--hud);
     border-top: 1px solid var(--rule);
     display: flex;
     align-items: center;
@@ -851,7 +870,6 @@
     font-family: var(--font-mono);
     font-size: 12px;
     color: var(--ink-3);
-    transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
   }
 
   .hud-progress-track {
@@ -869,7 +887,7 @@
     background-color: var(--accent);
     transform-origin: left center;
     transform: scaleX(0.1111);
-    transition: transform 200ms var(--ease);
+    transition: transform 220ms var(--ease);
   }
 
   .hud-left,
@@ -882,10 +900,11 @@
   .hud-counter {
     color: var(--ink);
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
 
   .hud-sep {
-    color: var(--rule-strong);
+    color: var(--ink-3);
   }
 
   .hud-title {
@@ -895,7 +914,7 @@
   .key-hints {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     margin-right: 4px;
   }
 
@@ -903,10 +922,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    border-radius: 4px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: var(--r-keycap);
     border: 1px solid var(--rule);
     background-color: var(--surface);
     color: var(--ink-2);
@@ -916,22 +935,31 @@
   }
 
   .hud-btn {
-    height: 24px;
-    padding: 0 10px;
-    border-radius: 6px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: var(--r-control);
     border: 1px solid var(--rule);
-    background-color: transparent;
+    background-color: var(--surface);
     color: var(--ink-2);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 11.5px;
     cursor: pointer;
-    transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+    transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease), transform 140ms var(--ease);
   }
 
   .hud-btn:hover {
-    background-color: var(--surface);
+    background-color: var(--raised);
     color: var(--ink);
     border-color: var(--rule-strong);
+  }
+
+  .hud-btn:active {
+    transform: scale(0.98);
+  }
+
+  .hud-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   /* Print to PDF: 1 slide per landscape 1280x720 page */
@@ -965,7 +993,6 @@
       background-color: var(--bg) !important;
     }
 
-    .theme-toggle,
     .deck-hud,
     .notes-drawer {
       display: none !important;
@@ -977,16 +1004,11 @@
       display: flex !important;
       width: 1280px !important;
       height: 720px !important;
-      padding: 40px 56px 40px 56px !important;
+      padding: 36px 56px 36px 56px !important;
       background-color: var(--bg) !important;
       page-break-after: always !important;
       break-after: page !important;
       overflow: hidden !important;
-    }
-
-    .slide-top,
-    .cover-top {
-      padding-right: 0 !important;
     }
 
     .slide:last-of-type {
@@ -999,10 +1021,6 @@
 <body>
 <div class="deck-viewport">
   <div class="stage-shell" id="stageShell">
-    <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle Day Chart and Night Watch theme">
-      <span class="theme-dot" aria-hidden="true"></span>
-      <span id="themeLabel">Night watch</span>
-    </button>
 
     <!-- ===================================================================== -->
     <!-- SLIDE 1: COVER                                                        -->
@@ -1016,20 +1034,21 @@
       <div class="cover-grid">
         <div class="cover-left">
           <div>
+            <div class="cover-eyebrow">Passive GNSS EW telemetry grid</div>
             <div class="cover-wordmark">Jammap</div>
             <p class="cover-thesis">
               Ground-level GNSS jamming and spoofing intelligence from existing Android receivers
             </p>
             <div class="cover-specs">
-              <div>
+              <div class="cover-spec-cell">
                 <div class="spec-k">Theater</div>
                 <div class="spec-v">Baltic and Black Sea</div>
               </div>
-              <div>
+              <div class="cover-spec-cell">
                 <div class="spec-k">Hardware</div>
                 <div class="spec-v">Zero dedicated RF sensors</div>
               </div>
-              <div>
+              <div class="cover-spec-cell">
                 <div class="spec-k">C2 output</div>
                 <div class="spec-v">MIL-STD-2525 ATAK CoT</div>
               </div>
@@ -1042,9 +1061,9 @@
         </div>
 
         <div class="plate-frame">
-          <svg viewBox="0 0 460 440" width="100%" height="100%" role="img" aria-label="Baltic coastline schematic with emitter CEP circles and ADS-B blind spot">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 440" width="100%" height="100%" role="img" aria-label="Baltic coastline schematic with emitter CEP circles and ADS-B blind spot">
             <!-- Chart water ground -->
-            <rect x="0" y="0" width="460" height="440" fill="var(--chart-water)" stroke="var(--rule)" stroke-width="1"/>
+            <rect x="0" y="0" width="460" height="440" rx="4" fill="var(--chart-water)" stroke="var(--rule)" stroke-width="1"/>
 
             <!-- Graticule lines -->
             <line x1="92" y1="0" x2="92" y2="440" stroke="var(--rule)" stroke-width="1"/>
@@ -1063,10 +1082,10 @@
             <text x="372" y="16" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">22°E</text>
 
             <!-- Schematic Baltic landmass (Poland / Gdansk Bay / Kaliningrad / Lithuania) -->
-            <path d="M0,368 L48,354 L94,344 L132,356 L154,386 L186,390 L216,364 L258,342 L292,318 L280,292 L314,272 L308,242 L348,186 L372,118 L392,52 L416,0 L460,0 L460,440 L0,440 Z" fill="var(--chart-land)" stroke="var(--ink-2)" stroke-width="1.2"/>
+            <path d="M0,368 L48,354 L94,344 L132,356 L154,386 L186,390 L216,364 L258,342 L292,318 L280,292 L314,272 L308,242 L348,186 L372,118 L392,52 L416,0 L460,0 L460,440 L0,440 Z" fill="var(--chart-land)" stroke="var(--rule-strong)" stroke-width="1.2"/>
 
             <!-- Curonian Spit detail -->
-            <path d="M312,268 Q338,224 356,174" fill="none" stroke="var(--ink-2)" stroke-width="1.2"/>
+            <path d="M312,268 Q338,224 356,174" fill="none" stroke="var(--rule-strong)" stroke-width="1.2"/>
 
             <!-- Geographic annotations -->
             <text x="64" y="264" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="11">Baltic Sea</text>
@@ -1080,30 +1099,30 @@
             <text x="250" y="142" text-anchor="middle" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="9.5">Surface emitters unseen</text>
 
             <!-- Emitter 1: Kaliningrad coastal barrage jammer CEP -->
-            <circle cx="300" cy="272" r="68" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3"/>
-            <circle cx="300" cy="272" r="28" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+            <circle cx="300" cy="272" r="68" fill="var(--data-jam-tint)" stroke="var(--data-jam)" stroke-width="1" stroke-dasharray="3 3"/>
+            <circle cx="300" cy="272" r="28" fill="none" stroke="var(--data-jam)" stroke-width="1.6"/>
             <!-- Reticle ticks around Emitter 1 -->
-            <line x1="300" y1="234" x2="300" y2="248" stroke="var(--accent)" stroke-width="1.4"/>
-            <line x1="300" y1="296" x2="300" y2="310" stroke="var(--accent)" stroke-width="1.4"/>
-            <line x1="262" y1="272" x2="276" y2="272" stroke="var(--accent)" stroke-width="1.4"/>
-            <line x1="324" y1="272" x2="338" y2="272" stroke="var(--accent)" stroke-width="1.4"/>
-            <polygon points="300,264 308,272 300,280 292,272" fill="var(--accent)"/>
-            <rect x="206" y="212" width="188" height="20" fill="var(--surface)" stroke="var(--accent)" stroke-width="1"/>
-            <text x="300" y="226" text-anchor="middle" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">EMIT-01 · Jammer · CEP 4.2 km</text>
+            <line x1="300" y1="234" x2="300" y2="248" stroke="var(--data-jam)" stroke-width="1.4"/>
+            <line x1="300" y1="296" x2="300" y2="310" stroke="var(--data-jam)" stroke-width="1.4"/>
+            <line x1="262" y1="272" x2="276" y2="272" stroke="var(--data-jam)" stroke-width="1.4"/>
+            <line x1="324" y1="272" x2="338" y2="272" stroke="var(--data-jam)" stroke-width="1.4"/>
+            <polygon points="300,264 308,272 300,280 292,272" fill="var(--data-jam)"/>
+            <rect x="204" y="210" width="192" height="22" rx="4" fill="var(--surface)" stroke="var(--data-jam)" stroke-width="1"/>
+            <text x="300" y="225" text-anchor="middle" fill="var(--data-jam)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">EMIT-01 · Jammer · CEP 4.2 km</text>
 
             <!-- Emitter 2: Gdansk Bay maritime spoofer CEP -->
-            <circle cx="176" cy="340" r="44" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3"/>
+            <circle cx="176" cy="340" r="44" fill="var(--data-spoof-tint)" stroke="var(--data-spoof)" stroke-width="1" stroke-dasharray="3 3"/>
             <circle cx="176" cy="340" r="18" fill="none" stroke="var(--data-spoof)" stroke-width="1.6"/>
             <polygon points="176,332 183,345 169,345" fill="var(--data-spoof)"/>
-            <rect x="34" y="302" width="166" height="20" fill="var(--surface)" stroke="var(--data-spoof)" stroke-width="1"/>
-            <text x="117" y="316" text-anchor="middle" fill="var(--data-spoof)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">EMIT-02 · Maritime spoofer</text>
+            <rect x="30" y="300" width="174" height="22" rx="4" fill="var(--surface)" stroke="var(--data-spoof)" stroke-width="1"/>
+            <text x="117" y="315" text-anchor="middle" fill="var(--data-spoof)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">EMIT-02 · Maritime spoofer</text>
 
             <!-- Fleet sensor nodes -->
             <!-- Jammed nodes -->
-            <circle cx="268" cy="284" r="3.5" fill="var(--accent)"/>
-            <circle cx="318" cy="252" r="3.5" fill="var(--accent)"/>
-            <circle cx="288" cy="306" r="3.5" fill="var(--accent)"/>
-            <circle cx="334" cy="286" r="3.5" fill="var(--accent)"/>
+            <circle cx="268" cy="284" r="3.5" fill="var(--data-jam)"/>
+            <circle cx="318" cy="252" r="3.5" fill="var(--data-jam)"/>
+            <circle cx="288" cy="306" r="3.5" fill="var(--data-jam)"/>
+            <circle cx="334" cy="286" r="3.5" fill="var(--data-jam)"/>
             <!-- Spoofed nodes -->
             <circle cx="158" cy="354" r="3.5" fill="var(--data-spoof)"/>
             <circle cx="194" cy="352" r="3.5" fill="var(--data-spoof)"/>
@@ -1116,9 +1135,9 @@
             <rect x="244" y="388" width="6" height="6" fill="none" stroke="var(--data-multipath)" stroke-width="1.4"/>
 
             <!-- Scale bar -->
-            <line x1="20" y1="416" x2="96" y2="416" stroke="var(--ink)" stroke-width="1.4"/>
-            <line x1="20" y1="411" x2="20" y2="421" stroke="var(--ink)" stroke-width="1.4"/>
-            <line x1="96" y1="411" x2="96" y2="421" stroke="var(--ink)" stroke-width="1.4"/>
+            <line x1="20" y1="416" x2="96" y2="416" stroke="var(--ink-2)" stroke-width="1.4"/>
+            <line x1="20" y1="411" x2="20" y2="421" stroke="var(--ink-2)" stroke-width="1.4"/>
+            <line x1="96" y1="411" x2="96" y2="421" stroke="var(--ink-2)" stroke-width="1.4"/>
             <text x="58" y="408" text-anchor="middle" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10">50 km</text>
           </svg>
           <div class="plate-caption">
@@ -1145,42 +1164,44 @@
             Open GNSS interference maps rely on commercial airliners at cruise altitude, leaving ships, border convoys, and low-altitude drones inside an unmonitored surface shadow
           </p>
 
-          <table class="ruled-table">
-            <thead>
-              <tr>
-                <th style="width:24%;">Dimension</th>
-                <th style="width:36%;">Aircraft ADS-B maps</th>
-                <th class="emphasis" style="width:40%;">Ground and maritime reality</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Altitude</td>
-                <td>Above 10,000 ft (FL350)</td>
-                <td class="emphasis">0 to 1,500 m surface layer</td>
-              </tr>
-              <tr>
-                <td>Latency</td>
-                <td>6 to 24 hour batch tiles</td>
-                <td class="emphasis">Sub-2s live telemetry stream</td>
-              </tr>
-              <tr>
-                <td>Resolution</td>
-                <td>~100 km coarse hexagons</td>
-                <td class="emphasis">Triangulated emitter CEP</td>
-              </tr>
-              <tr>
-                <td>Threat split</td>
-                <td>Indirect NACp drop only</td>
-                <td class="emphasis">Jamming, spoofing, multipath</td>
-              </tr>
-              <tr>
-                <td>Exposed assets</td>
-                <td>High-altitude airliners</td>
-                <td class="emphasis">Vessels, convoys, low-alt UAVs</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:24%;">Dimension</th>
+                  <th style="width:36%;">Aircraft ADS-B maps</th>
+                  <th class="emphasis" style="width:40%;">Ground and maritime reality</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Altitude</td>
+                  <td>Above 10,000 ft (FL350)</td>
+                  <td class="emphasis">0 to 1,500 m surface layer</td>
+                </tr>
+                <tr>
+                  <td>Latency</td>
+                  <td>6 to 24 hour batch tiles</td>
+                  <td class="emphasis">Sub-2s live telemetry stream</td>
+                </tr>
+                <tr>
+                  <td>Resolution</td>
+                  <td>~100 km coarse hexagons</td>
+                  <td class="emphasis">Triangulated emitter CEP</td>
+                </tr>
+                <tr>
+                  <td>Threat split</td>
+                  <td>Indirect NACp drop only</td>
+                  <td class="emphasis">Jamming, spoofing, multipath</td>
+                </tr>
+                <tr>
+                  <td>Exposed assets</td>
+                  <td>High-altitude airliners</td>
+                  <td class="emphasis">Vessels, convoys, low-alt UAVs</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="diagram-frame">
@@ -1188,7 +1209,7 @@
             <strong>RF radio-horizon cross-section</strong>
             <span>Elevation vs. coastal emitter lobe</span>
           </div>
-          <svg viewBox="0 0 560 368" width="100%" height="100%" role="img" aria-label="Radio horizon cross-section showing airliner clearing coastal jammer while surface assets sit in the interference lobe">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 368" width="100%" height="100%" role="img" aria-label="Radio horizon cross-section showing airliner clearing coastal jammer while surface assets sit in the interference lobe">
             <!-- Altitude axis ticks -->
             <line x1="48" y1="16" x2="48" y2="304" stroke="var(--rule-strong)" stroke-width="1"/>
             <text x="42" y="34" text-anchor="end" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">10 km</text>
@@ -1196,7 +1217,7 @@
             <text x="42" y="302" text-anchor="end" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">0 m</text>
 
             <!-- High altitude band -->
-            <rect x="56" y="16" width="492" height="112" fill="var(--inset)" stroke="var(--rule)" stroke-width="1"/>
+            <rect x="56" y="16" width="492" height="112" rx="4" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
             <text x="68" y="36" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">High-altitude ADS-B corridor (&gt;10,000 ft)</text>
             <text x="68" y="52" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">GPSJam.org · 6 to 24h lag · ~100 km hexes</text>
 
@@ -1209,41 +1230,41 @@
             </g>
 
             <!-- Surface blind spot band -->
-            <rect x="56" y="136" width="492" height="168" fill="var(--bg)" stroke="var(--rule)" stroke-width="1"/>
-            <text x="68" y="156" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">Unmonitored surface and low-altitude shadow (0 to 1,500 m)</text>
+            <rect x="56" y="136" width="492" height="168" rx="4" fill="var(--chart-water)" stroke="var(--rule)" stroke-width="1"/>
+            <text x="68" y="156" fill="var(--accent)" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500">Unmonitored surface and low-altitude shadow (0 to 1,500 m)</text>
 
             <!-- Coastal jammer RF lobe -->
-            <path d="M188,256 L548,200 L548,304 L188,268 Z" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="4 3"/>
+            <path d="M188,256 L548,200 L548,304 L188,268 Z" fill="var(--data-jam-tint)" stroke="var(--data-jam)" stroke-width="1.2" stroke-dasharray="4 3"/>
 
             <!-- Terrain & Baltic Sea surface -->
-            <path d="M56,304 L144,304 L184,264 L224,284 L268,304 L548,304 L548,352 L56,352 Z" fill="var(--chart-land)" stroke="var(--ink-2)" stroke-width="1.2"/>
-            <line x1="268" y1="304" x2="548" y2="304" stroke="var(--ink)" stroke-width="1.6"/>
+            <path d="M56,304 L144,304 L184,264 L224,284 L268,304 L548,304 L548,352 L56,352 Z" fill="var(--chart-land)" stroke="var(--rule-strong)" stroke-width="1.2"/>
+            <line x1="268" y1="304" x2="548" y2="304" stroke="var(--ink-2)" stroke-width="1.6"/>
             <text x="150" y="334" text-anchor="middle" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10">Coastal terrain</text>
             <text x="412" y="334" text-anchor="middle" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10">Baltic maritime corridor</text>
 
             <!-- Coastal emitter mast -->
-            <line x1="186" y1="264" x2="186" y2="238" stroke="var(--accent)" stroke-width="2"/>
-            <polygon points="186,230 192,238 186,246 180,238" fill="var(--accent)"/>
-            <text x="186" y="220" text-anchor="middle" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">Coastal jammer</text>
+            <line x1="186" y1="264" x2="186" y2="238" stroke="var(--data-jam)" stroke-width="2"/>
+            <polygon points="186,230 192,238 186,246 180,238" fill="var(--data-jam)"/>
+            <text x="186" y="220" text-anchor="middle" fill="var(--data-jam)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">Coastal jammer</text>
 
             <!-- Affected assets -->
             <!-- Logistics truck -->
-            <rect x="82" y="290" width="32" height="14" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.4"/>
+            <rect x="82" y="290" width="32" height="14" rx="2" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.3"/>
             <text x="98" y="282" text-anchor="middle" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="9.5">Logistics</text>
 
             <!-- Low-alt UAV -->
-            <polygon points="316,246 328,252 316,256 304,252" fill="var(--accent)"/>
-            <text x="316" y="236" text-anchor="middle" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="9.5">Low-alt UAV</text>
+            <polygon points="316,246 328,252 316,256 304,252" fill="var(--data-jam)"/>
+            <text x="316" y="236" text-anchor="middle" fill="var(--data-jam)" font-family="IBM Plex Mono, monospace" font-size="9.5">Low-alt UAV</text>
 
             <!-- Baltic vessel -->
-            <polygon points="418,296 474,296 464,304 424,304" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.4"/>
-            <rect x="438" y="286" width="16" height="10" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.2"/>
+            <polygon points="418,296 474,296 464,304 424,304" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.3"/>
+            <rect x="438" y="286" width="16" height="10" rx="1" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.2"/>
             <text x="446" y="278" text-anchor="middle" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="9.5">Baltic vessel</text>
 
             <!-- Missed by ADS-B callout -->
             <line x1="418" y1="108" x2="418" y2="216" stroke="var(--ink-3)" stroke-width="1.2" stroke-dasharray="3 3"/>
-            <rect x="352" y="170" width="132" height="22" fill="var(--surface)" stroke="var(--accent)" stroke-width="1"/>
-            <text x="418" y="185" text-anchor="middle" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">Missed by ADS-B</text>
+            <rect x="352" y="170" width="132" height="22" rx="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="1"/>
+            <text x="418" y="185" text-anchor="middle" fill="var(--accent)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">Missed by ADS-B</text>
           </svg>
         </div>
       </div>
@@ -1259,22 +1280,22 @@
       </div>
       <h1 class="slide-title">Every Android fleet already carries an EW receiver</h1>
 
-      <div class="ruled-rows">
-        <div class="ruled-row">
+      <div class="signal-stack">
+        <div class="signal-card">
           <div class="row-idx">01</div>
           <div class="row-key">Cn0DbHz</div>
           <div class="row-desc">
             <strong>Per-constellation carrier-to-noise</strong> — Tracks signal power across GPS, Galileo, GLONASS, and BeiDou simultaneously to spot broadband denial and cross-constellation divergence
           </div>
         </div>
-        <div class="ruled-row">
+        <div class="signal-card">
           <div class="row-idx">02</div>
           <div class="row-key">Hardware AGC</div>
           <div class="row-desc">
             <strong>Front-end gain compression</strong> — Reads receiver Automatic Gain Control (<span class="mono">AgcDb</span>) to separate wideband jamming energy from passive attenuation in tunnels and garages
           </div>
         </div>
-        <div class="ruled-row">
+        <div class="signal-card">
           <div class="row-idx">03</div>
           <div class="row-key">clock.biasNanos + IMU</div>
           <div class="row-desc">
@@ -1314,9 +1335,9 @@
             <strong>Diagnostic graticule · Mean C/N₀ vs. AGC delta</strong>
             <span>4-regime physical separation</span>
           </div>
-          <svg viewBox="0 0 640 412" width="100%" height="100%" role="img" aria-label="C/N0 versus AGC quadrant diagnostic plot showing Nominal, Urban multipath, Barrage jamming, and Spoofing regimes">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 412" width="100%" height="100%" role="img" aria-label="C/N0 versus AGC quadrant diagnostic plot showing Nominal, Urban multipath, Barrage jamming, and Spoofing regimes">
             <!-- Plot area -->
-            <rect x="64" y="16" width="556" height="340" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
+            <rect x="64" y="16" width="556" height="340" rx="4" fill="var(--chart-water)" stroke="var(--rule-strong)" stroke-width="1"/>
 
             <!-- Quadrant fills -->
             <!-- Top-left: Spoofing -->
@@ -1324,7 +1345,7 @@
             <!-- Top-right: Nominal -->
             <rect x="356" y="16" width="264" height="170" fill="var(--data-nominal-tint)"/>
             <!-- Bottom-left: Barrage jamming -->
-            <rect x="64" y="186" width="292" height="170" fill="var(--accent-tint)"/>
+            <rect x="64" y="186" width="292" height="170" fill="var(--data-jam-tint)"/>
             <!-- Bottom-right: Urban multipath -->
             <rect x="356" y="186" width="264" height="170" fill="var(--data-multipath-tint)"/>
 
@@ -1337,35 +1358,35 @@
             <line x1="64" y1="271" x2="620" y2="271" stroke="var(--rule)" stroke-width="1"/>
 
             <!-- Threshold rules -->
-            <line x1="356" y1="16" x2="356" y2="356" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="5 4"/>
-            <line x1="64" y1="186" x2="620" y2="186" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <line x1="356" y1="16" x2="356" y2="356" stroke="var(--ink-2)" stroke-width="1.3" stroke-dasharray="5 4"/>
+            <line x1="64" y1="186" x2="620" y2="186" stroke="var(--ink-2)" stroke-width="1.3" stroke-dasharray="5 4"/>
 
             <!-- Threshold labels -->
-            <rect x="290" y="22" width="132" height="20" fill="var(--surface)" stroke="var(--rule-strong)" stroke-width="1"/>
-            <text x="356" y="36" text-anchor="middle" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">AGC &lt;= -3.5 dB</text>
+            <rect x="290" y="22" width="132" height="22" rx="4" fill="var(--raised)" stroke="var(--rule-strong)" stroke-width="1"/>
+            <text x="356" y="37" text-anchor="middle" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">AGC &lt;= -3.5 dB</text>
 
-            <rect x="484" y="176" width="128" height="20" fill="var(--surface)" stroke="var(--rule-strong)" stroke-width="1"/>
+            <rect x="484" y="175" width="128" height="22" rx="4" fill="var(--raised)" stroke="var(--rule-strong)" stroke-width="1"/>
             <text x="548" y="190" text-anchor="middle" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500">C/N₀ &lt; 24 dB-Hz</text>
 
             <!-- Quadrant annotations -->
             <!-- Spoofing -->
             <text x="80" y="64" fill="var(--data-spoof)" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="500">Spoofing</text>
-            <text x="80" y="82" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="12">High uniform C/N₀ (&gt;= 34 dB-Hz)</text>
+            <text x="80" y="82" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="12">High uniform C/N₀ (&gt;= 34 dB-Hz)</text>
             <text x="80" y="98" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">Clock jump &gt;= 500 ns · IMU delta &gt;= 8 m/s</text>
 
             <!-- Nominal -->
             <text x="372" y="64" fill="var(--data-nominal)" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="500">Nominal</text>
-            <text x="372" y="82" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="12">Healthy C/N₀ (&gt;= 28 dB-Hz)</text>
+            <text x="372" y="82" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="12">Healthy C/N₀ (&gt;= 28 dB-Hz)</text>
             <text x="372" y="98" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">AGC 0 to -2.5 dB · &gt;= 6 satellites</text>
 
             <!-- Barrage jamming -->
-            <text x="80" y="216" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="500">Barrage jamming</text>
-            <text x="80" y="234" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="12">LNA compression + multi-constellation drop</text>
-            <text x="80" y="250" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="10.5">Feeds emitter CEP geolocation</text>
+            <text x="80" y="216" fill="var(--data-jam)" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="500">Barrage jamming</text>
+            <text x="80" y="234" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="12">LNA compression + multi-constellation drop</text>
+            <text x="80" y="250" fill="var(--data-jam)" font-family="IBM Plex Mono, monospace" font-size="10.5">Feeds emitter CEP geolocation</text>
 
             <!-- Urban multipath -->
             <text x="372" y="216" fill="var(--data-multipath)" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="500">Urban multipath</text>
-            <text x="372" y="234" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="12">C/N₀ attenuated by concrete or roof</text>
+            <text x="372" y="234" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="12">C/N₀ attenuated by concrete or roof</text>
             <text x="372" y="250" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">AGC stays nominal (&gt; -2.5 dB) · Filtered</text>
 
             <!-- Telemetry sample markers (distinct shapes per class) -->
@@ -1376,17 +1397,17 @@
             <circle cx="556" cy="138" r="5" fill="var(--data-nominal)"/>
 
             <!-- Multipath hollow squares -->
-            <rect x="502" y="294" width="9" height="9" fill="var(--bg)" stroke="var(--data-multipath)" stroke-width="1.8"/>
-            <rect x="478" y="310" width="9" height="9" fill="var(--bg)" stroke="var(--data-multipath)" stroke-width="1.8"/>
-            <rect x="526" y="284" width="9" height="9" fill="var(--bg)" stroke="var(--data-multipath)" stroke-width="1.8"/>
+            <rect x="502" y="294" width="9" height="9" fill="var(--chart-water)" stroke="var(--data-multipath)" stroke-width="1.8"/>
+            <rect x="478" y="310" width="9" height="9" fill="var(--chart-water)" stroke="var(--data-multipath)" stroke-width="1.8"/>
+            <rect x="526" y="284" width="9" height="9" fill="var(--chart-water)" stroke="var(--data-multipath)" stroke-width="1.8"/>
 
-            <!-- Jamming vermilion diamonds -->
-            <polygon points="152,306 159,313 152,320 145,313" fill="var(--accent)"/>
-            <polygon points="182,292 189,299 182,306 175,299" fill="var(--accent)"/>
-            <polygon points="124,320 131,327 124,334 117,327" fill="var(--accent)"/>
-            <polygon points="214,284 221,291 214,298 207,291" fill="var(--accent)"/>
+            <!-- Jamming red diamonds -->
+            <polygon points="152,306 159,313 152,320 145,313" fill="var(--data-jam)"/>
+            <polygon points="182,292 189,299 182,306 175,299" fill="var(--data-jam)"/>
+            <polygon points="124,320 131,327 124,334 117,327" fill="var(--data-jam)"/>
+            <polygon points="214,284 221,291 214,298 207,291" fill="var(--data-jam)"/>
 
-            <!-- Spoofing ochre triangles -->
+            <!-- Spoofing amber triangles -->
             <polygon points="244,126 251,139 237,139" fill="var(--data-spoof)"/>
             <polygon points="274,118 281,131 267,131" fill="var(--data-spoof)"/>
             <polygon points="298,136 305,149 291,149" fill="var(--data-spoof)"/>
@@ -1453,10 +1474,10 @@
       <h1 class="slide-title">End-to-end pipeline from smartphone RF to ATAK CoT</h1>
 
       <div class="diagram-frame" style="flex:1;">
-        <svg viewBox="0 0 1136 388" width="100%" height="100%" role="img" aria-label="Four-stage Jammap architecture from terrestrial collectors through RF physics classifier and emitter geolocation to C2 and NATO outputs">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1136 388" width="100%" height="100%" role="img" aria-label="Four-stage Jammap architecture from terrestrial collectors through RF physics classifier and emitter geolocation to C2 and NATO outputs">
           <defs>
             <marker id="arrowInk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink)"/>
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink-2)"/>
             </marker>
             <marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)"/>
@@ -1464,105 +1485,105 @@
           </defs>
 
           <!-- Stage 1: Terrestrial collectors -->
-          <rect x="4" y="12" width="252" height="364" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
-          <line x1="4" y1="48" x2="256" y2="48" stroke="var(--rule-strong)" stroke-width="1"/>
+          <rect x="4" y="12" width="252" height="364" rx="8" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
+          <line x1="4" y1="48" x2="256" y2="48" stroke="var(--rule)" stroke-width="1"/>
           <text x="20" y="34" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="500">1. Terrestrial collectors</text>
 
-          <rect x="20" y="64" width="220" height="64" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="32" y="86" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Native Kotlin app</text>
+          <rect x="20" y="64" width="220" height="64" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="32" y="86" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Native Kotlin app</text>
           <text x="32" y="104" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">GnssMeasurements + IMU</text>
           <text x="32" y="119" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Cn0DbHz · AgcDb · BiasNanos</text>
 
-          <rect x="20" y="140" width="220" height="64" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="32" y="162" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Google GNSSLogger CSV</text>
+          <rect x="20" y="140" width="220" height="64" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="32" y="162" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Google GNSSLogger CSV</text>
           <text x="32" y="180" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">USB ADB pull script</text>
           <text x="32" y="195" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Raw + Fix epoch parser</text>
 
-          <rect x="20" y="216" width="220" height="64" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="32" y="238" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Mobile /sensor PWA</text>
+          <rect x="20" y="216" width="220" height="64" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="32" y="238" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Mobile /sensor PWA</text>
           <text x="32" y="256" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">QR onboarding over LAN</text>
           <text x="32" y="271" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Live or comms-denied mode</text>
 
-          <rect x="20" y="292" width="220" height="68" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="32" y="314" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Store-and-forward queue</text>
+          <rect x="20" y="292" width="220" height="68" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="32" y="314" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Store-and-forward queue</text>
           <text x="32" y="332" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">Offline JSONL burst sync</text>
           <text x="32" y="347" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Zero RF emission in-zone</text>
 
           <!-- Arrow 1 -> 2 -->
-          <line x1="256" y1="194" x2="294" y2="194" stroke="var(--ink)" stroke-width="1.2" marker-end="url(#arrowInk)"/>
+          <line x1="256" y1="194" x2="294" y2="194" stroke="var(--ink-2)" stroke-width="1.3" marker-end="url(#arrowInk)"/>
 
           <!-- Stage 2: RF physics classifier -->
-          <rect x="298" y="12" width="252" height="364" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
-          <line x1="298" y1="48" x2="550" y2="48" stroke="var(--rule-strong)" stroke-width="1"/>
+          <rect x="298" y="12" width="252" height="364" rx="8" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
+          <line x1="298" y1="48" x2="550" y2="48" stroke="var(--rule)" stroke-width="1"/>
           <text x="314" y="34" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="500">2. RF physics classifier</text>
 
-          <rect x="314" y="64" width="220" height="56" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="326" y="86" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">FastAPI ingestion</text>
+          <rect x="314" y="64" width="220" height="56" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="326" y="86" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">FastAPI ingestion</text>
           <text x="326" y="106" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">/telemetry · /sync-batch · /upload</text>
 
-          <rect x="314" y="132" width="220" height="68" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="326" y="154" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">4-class RF engine</text>
-          <text x="326" y="172" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">normal · multipath</text>
-          <text x="326" y="188" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500">jamming · spoofing</text>
+          <rect x="314" y="132" width="220" height="68" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="326" y="154" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">4-class RF engine</text>
+          <text x="326" y="172" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5"><tspan fill="var(--data-nominal)">normal</tspan> · <tspan fill="var(--data-multipath)">multipath</tspan></text>
+          <text x="326" y="188" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500"><tspan fill="var(--data-jam)">jamming</tspan> · <tspan fill="var(--data-spoof)">spoofing</tspan></text>
 
-          <rect x="314" y="212" width="220" height="68" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="326" y="234" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Physical cross-checks</text>
+          <rect x="314" y="212" width="220" height="68" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="326" y="234" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Physical cross-checks</text>
           <text x="326" y="252" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">AGC compression vs. C/N₀</text>
           <text x="326" y="268" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Clock jump · IMU · Galileo drift</text>
 
-          <rect x="314" y="292" width="220" height="68" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="326" y="314" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Spatial corroboration</text>
+          <rect x="314" y="292" width="220" height="68" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="326" y="314" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Spatial corroboration</text>
           <text x="326" y="332" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">1.5 km peer radius check</text>
           <text x="326" y="348" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Suppresses isolated noise</text>
 
           <!-- Arrow 2 -> 3 -->
-          <line x1="550" y1="194" x2="588" y2="194" stroke="var(--accent)" stroke-width="1.4" marker-end="url(#arrowAccent)"/>
+          <line x1="550" y1="194" x2="588" y2="194" stroke="var(--accent)" stroke-width="1.5" marker-end="url(#arrowAccent)"/>
 
           <!-- Stage 3: Emitter geolocation -->
-          <rect x="592" y="12" width="252" height="364" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
-          <line x1="592" y1="48" x2="844" y2="48" stroke="var(--rule-strong)" stroke-width="1"/>
+          <rect x="592" y="12" width="252" height="364" rx="8" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
+          <line x1="592" y1="48" x2="844" y2="48" stroke="var(--rule)" stroke-width="1"/>
           <text x="608" y="34" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="500">3. Emitter geolocation</text>
 
-          <rect x="608" y="64" width="220" height="68" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="620" y="86" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Haversine clustering</text>
+          <rect x="608" y="64" width="220" height="68" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="620" y="86" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Haversine clustering</text>
           <text x="620" y="104" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">Pure-Python DBSCAN</text>
           <text x="620" y="120" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Groups jamming / spoofing nodes</text>
 
-          <rect x="608" y="144" width="220" height="68" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.2"/>
-          <text x="620" y="166" fill="var(--accent-text)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Weighted CEP solver</text>
-          <text x="620" y="184" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">Severity-weighted centroid</text>
-          <text x="620" y="200" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Circular Error Probable radius</text>
+          <rect x="608" y="144" width="220" height="68" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <text x="620" y="166" fill="var(--accent)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Weighted CEP solver</text>
+          <text x="620" y="184" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="10.5">Severity-weighted centroid</text>
+          <text x="620" y="200" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10">Circular Error Probable radius</text>
 
-          <rect x="608" y="224" width="220" height="64" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="620" y="246" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Footprint ERP estimate</text>
+          <rect x="608" y="224" width="220" height="64" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="620" y="246" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Footprint ERP estimate</text>
           <text x="620" y="264" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">Radiated power + hazard zone</text>
           <text x="620" y="279" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Corroborating node count</text>
 
-          <rect x="608" y="300" width="220" height="60" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="620" y="322" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">ADS-B blind-spot tag</text>
+          <rect x="608" y="300" width="220" height="60" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="620" y="322" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">ADS-B blind-spot tag</text>
           <text x="620" y="342" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Flags aircraft_visible: false</text>
 
           <!-- Arrow 3 -> 4 -->
-          <line x1="844" y1="194" x2="882" y2="194" stroke="var(--ink)" stroke-width="1.2" marker-end="url(#arrowInk)"/>
+          <line x1="844" y1="194" x2="882" y2="194" stroke="var(--ink-2)" stroke-width="1.3" marker-end="url(#arrowInk)"/>
 
           <!-- Stage 4: C2 & NATO outputs -->
-          <rect x="886" y="12" width="246" height="364" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
-          <line x1="886" y1="48" x2="1132" y2="48" stroke="var(--rule-strong)" stroke-width="1"/>
+          <rect x="886" y="12" width="246" height="364" rx="8" fill="var(--bg)" stroke="var(--rule-strong)" stroke-width="1"/>
+          <line x1="886" y1="48" x2="1132" y2="48" stroke="var(--rule)" stroke-width="1"/>
           <text x="902" y="34" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="500">4. C2 and NATO outputs</text>
 
-          <rect x="902" y="64" width="214" height="84" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="914" y="88" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">Live C2 map</text>
+          <rect x="902" y="64" width="214" height="84" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="914" y="88" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">Live C2 map</text>
           <text x="914" y="108" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">WS /ws/live · React + Leaflet</text>
           <text x="914" y="126" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">ADS-B overlay + RF forensics</text>
 
-          <rect x="902" y="162" width="214" height="96" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.4"/>
-          <text x="914" y="186" fill="var(--accent-text)" font-family="Archivo, sans-serif" font-size="14" font-weight="500">MIL-STD-2525 ATAK CoT</text>
+          <rect x="902" y="162" width="214" height="96" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.3"/>
+          <text x="914" y="186" fill="var(--accent)" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="500">MIL-STD-2525 ATAK CoT</text>
           <text x="914" y="206" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="10.5">GET /api/cot/{id} (XML)</text>
-          <text x="914" y="226" fill="var(--accent-text)" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500">a-h-G-E-X-J · a-h-G-E-X-S</text>
+          <text x="914" y="226" fill="var(--accent)" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="500">a-h-G-E-X-J · a-h-G-E-X-S</text>
           <text x="914" y="244" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10">Direct TAK / NATO ingestion</text>
 
-          <rect x="902" y="272" width="214" height="88" fill="var(--surface)" stroke="var(--rule)" stroke-width="1"/>
-          <text x="914" y="296" fill="var(--ink)" font-family="Archivo, sans-serif" font-size="13.5" font-weight="500">GeoJSON and routing API</text>
+          <rect x="902" y="272" width="214" height="88" rx="6" fill="var(--raised)" stroke="var(--rule)" stroke-width="1"/>
+          <text x="914" y="296" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500">GeoJSON and routing API</text>
           <text x="914" y="316" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace" font-size="10.5">GET /api/geojson · /api/state</text>
           <text x="914" y="336" fill="var(--ink-3)" font-family="IBM Plex Mono, monospace" font-size="10">Maritime AIS · Port GIS</text>
         </svg>
@@ -1640,42 +1661,44 @@
             Positioned cleanly between delayed aviation OSINT maps and closed US-controlled telemetry networks
           </p>
 
-          <table class="ruled-table">
-            <thead>
-              <tr>
-                <th style="width:22%;">Dimension</th>
-                <th style="width:24%;">GPSJam.org</th>
-                <th style="width:24%;">Zephr.xyz</th>
-                <th class="emphasis" style="width:30%;">Jammap</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Altitude layer</td>
-                <td>Airliners above 10,000 ft</td>
-                <td>Terrestrial smartphones</td>
-                <td class="emphasis">Ground, maritime, low-alt UAV</td>
-              </tr>
-              <tr>
-                <td>Interference classification</td>
-                <td>ADS-B NACp drop only</td>
-                <td>Multi-device GNSS fusion</td>
-                <td class="emphasis">4-class RF physics + multipath gate</td>
-              </tr>
-              <tr>
-                <td>Sovereignty</td>
-                <td>Public OSINT web map</td>
-                <td>US / AFRL-backed, closed</td>
-                <td class="emphasis">Sovereign EU · Self-hosted · ATAK CoT</td>
-              </tr>
-              <tr>
-                <td>Hardware cost</td>
-                <td>Indirect aviation feeds</td>
-                <td>SDK + managed cloud</td>
-                <td class="emphasis">Zero dedicated RF hardware</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:22%;">Dimension</th>
+                  <th style="width:24%;">GPSJam.org</th>
+                  <th style="width:24%;">Zephr.xyz</th>
+                  <th class="emphasis" style="width:30%;">Jammap</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Altitude layer</td>
+                  <td>Airliners above 10,000 ft</td>
+                  <td>Terrestrial smartphones</td>
+                  <td class="emphasis">Ground, maritime, low-alt UAV</td>
+                </tr>
+                <tr>
+                  <td>Interference classification</td>
+                  <td>ADS-B NACp drop only</td>
+                  <td>Multi-device GNSS fusion</td>
+                  <td class="emphasis">4-class RF physics + multipath gate</td>
+                </tr>
+                <tr>
+                  <td>Sovereignty</td>
+                  <td>Public OSINT web map</td>
+                  <td>US / AFRL-backed, closed</td>
+                  <td class="emphasis">Sovereign EU · Self-hosted · ATAK CoT</td>
+                </tr>
+                <tr>
+                  <td>Hardware cost</td>
+                  <td>Indirect aviation feeds</td>
+                  <td>SDK + managed cloud</td>
+                  <td class="emphasis">Zero dedicated RF hardware</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="pillar-stack">
@@ -1700,7 +1723,7 @@
     <!-- ===================================================================== -->
     <!-- SLIDE 8: BUILT AND VERIFIED THIS WEEKEND                              -->
     <!-- ===================================================================== -->
-    <section class="slide" data-title="Built and verified this weekend" data-notes="Close on concrete execution: 20 of 20 automated backend tests passing, native Kotlin Android collector, 4 live web views plus mobile PWA, MIL-STD-2525 ATAK CoT XML, USB ADB GNSSLogger bridge, and zero dedicated RF hardware. End on our three-part ask.">
+    <section class="slide" data-title="Built and verified this weekend" data-notes="Close on concrete execution: 20 of 20 automated backend tests passing, installable Kotlin Android APK (jammap-collector.apk), live C2 views with ADS-B blink comparator and 1-click Berlin Android log, MIL-STD-2525 ATAK CoT XML, USB ADB GNSSLogger bridge, and zero dedicated RF hardware. End on our three-part ask and live QR code.">
       <div class="slide-top">
         <span class="kicker">08 / Built and verified this weekend</span>
         <span class="slide-meta">Repository verified · Ready for field pilots</span>
@@ -1714,14 +1737,14 @@
           <div class="proof-detail">Pytest suite verifying RF physics classification, multipath filtering, DBSCAN CEP, batch sync, CSV parsing, and CoT XML</div>
         </div>
         <div class="proof-cell">
-          <div class="proof-num">Kotlin</div>
-          <div class="proof-label">Native GnssMeasurements collector</div>
-          <div class="proof-detail">Captures <span class="mono">Cn0DbHz</span>, <span class="mono">AgcDb</span>, and <span class="mono">BiasNanos</span> with IMU dead-reckoning and persistent JSONL offline queue</div>
+          <div class="proof-num">Kotlin APK</div>
+          <div class="proof-label">Installable Android APK</div>
+          <div class="proof-detail">Packaged <span class="mono">jammap-collector.apk</span> capturing <span class="mono">Cn0DbHz</span>, <span class="mono">AgcDb</span>, and <span class="mono">BiasNanos</span> with IMU dead-reckoning and offline JSONL queue</div>
         </div>
         <div class="proof-cell">
           <div class="proof-num">4</div>
-          <div class="proof-label">Live web views and mobile PWA</div>
-          <div class="proof-detail">Tactical C2 map, ADS-B blind-spot overlay, RF forensics drawer, and QR-paired <span class="mono">/sensor</span> PWA</div>
+          <div class="proof-label">Live C2 views and mobile PWA</div>
+          <div class="proof-detail">Tactical map with ADS-B blink comparator, RF forensics drawer, 1-click Berlin Android log, and QR-paired <span class="mono">/sensor</span> PWA</div>
         </div>
         <div class="proof-cell">
           <div class="proof-num">MIL-STD-2525</div>
@@ -1730,8 +1753,8 @@
         </div>
         <div class="proof-cell">
           <div class="proof-num">GNSSLogger</div>
-          <div class="proof-label">USB ADB hardware bridge</div>
-          <div class="proof-detail">One-command <span class="mono">pull_android_gnss.sh</span> ingests real Google Play raw GNSS traces straight into the live engine</div>
+          <div class="proof-label">USB ADB and 1-click log bridge</div>
+          <div class="proof-detail">One-command <span class="mono">pull_android_gnss.sh</span> and 1-click Berlin Android log ingest real raw GNSS traces straight into the live engine</div>
         </div>
         <div class="proof-cell">
           <div class="proof-num accent">Zero</div>
@@ -1758,7 +1781,7 @@
           <div class="ask-item-v">Pre-seed investors and European defense innovation sponsors</div>
         </div>
         <div class="slide-qr-box">
-          <svg class="slide-qr-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 27 27" shape-rendering="crispEdges" role="img" aria-label="QR code to live Jammap deployment"><path fill="#f4f4f0" d="M0 0h27v27H0z"/><path stroke="#121417" d="M1 1.5h7m2 0h3m2 0h1m1 0h1m1 0h7M1 2.5h1m5 0h1m5 0h2m1 0h2m1 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h2m5 0h2m1 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h3m2 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h2m1 0h3m1 0h1m2 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h3m1 0h1m1 0h1m1 0h1M1 9.5h1m1 0h5m2 0h1m1 0h1m1 0h4m1 0h5M2 10.5h5m1 0h2m2 0h1m4 0h1m2 0h1m3 0h1M1 11.5h2m1 0h1m2 0h1m2 0h4m1 0h2m2 0h1m1 0h2m1 0h2M1 12.5h1m2 0h2m4 0h1m1 0h1m2 0h1m1 0h3m1 0h1m3 0h1M1 13.5h1m1 0h3m1 0h1m2 0h1m2 0h3m2 0h2m1 0h1m1 0h3M1 14.5h2m1 0h1m1 0h1m1 0h1m1 0h2m2 0h1m5 0h1m1 0h1m1 0h1M1 15.5h1m2 0h2m1 0h3m2 0h2m1 0h2m1 0h1m1 0h3m1 0h2M1 16.5h1m2 0h1m1 0h1m1 0h1m2 0h2m3 0h1m1 0h4m3 0h1M1 17.5h1m2 0h4m1 0h1m2 0h3m1 0h6m1 0h1M9 18.5h2m2 0h2m2 0h1m3 0h2M1 19.5h7m2 0h2m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3M1 20.5h1m5 0h1m1 0h1m1 0h1m1 0h1m3 0h1m3 0h2m1 0h2M1 21.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h8m1 0h1M1 22.5h1m1 0h3m1 0h1m1 0h1m1 0h2m5 0h2m1 0h5M1 23.5h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h1m5 0h2m1 0h1M1 24.5h1m5 0h1m3 0h1m1 0h1m1 0h4m1 0h3m2 0h1M1 25.5h7m1 0h1m4 0h2m2 0h8"/></svg>
+          <svg class="slide-qr-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 27 27" shape-rendering="crispEdges" role="img" aria-label="QR code to live Jammap deployment"><path fill="#f4f4f0" d="M0 0h27v27H0z"/><path stroke="#0f0f10" d="M1 1.5h7m2 0h3m2 0h1m1 0h1m1 0h7M1 2.5h1m5 0h1m5 0h2m1 0h2m1 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m1 0h2m5 0h2m1 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h3m2 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m1 0h2m1 0h3m1 0h1m2 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M9 8.5h3m1 0h1m1 0h1m1 0h1M1 9.5h1m1 0h5m2 0h1m1 0h1m1 0h4m1 0h5M2 10.5h5m1 0h2m2 0h1m4 0h1m2 0h1m3 0h1M1 11.5h2m1 0h1m2 0h1m2 0h4m1 0h2m2 0h1m1 0h2m1 0h2M1 12.5h1m2 0h2m4 0h1m1 0h1m2 0h1m1 0h3m1 0h1m3 0h1M1 13.5h1m1 0h3m1 0h1m2 0h1m2 0h3m2 0h2m1 0h1m1 0h3M1 14.5h2m1 0h1m1 0h1m1 0h1m1 0h2m2 0h1m5 0h1m1 0h1m1 0h1M1 15.5h1m2 0h2m1 0h3m2 0h2m1 0h2m1 0h1m1 0h3m1 0h2M1 16.5h1m2 0h1m1 0h1m1 0h1m2 0h2m3 0h1m1 0h4m3 0h1M1 17.5h1m2 0h4m1 0h1m2 0h3m1 0h6m1 0h1M9 18.5h2m2 0h2m2 0h1m3 0h2M1 19.5h7m2 0h2m1 0h3m1 0h1m1 0h1m1 0h1m1 0h3M1 20.5h1m5 0h1m1 0h1m1 0h1m1 0h1m3 0h1m3 0h2m1 0h2M1 21.5h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h8m1 0h1M1 22.5h1m1 0h3m1 0h1m1 0h1m1 0h2m5 0h2m1 0h5M1 23.5h1m1 0h3m1 0h1m1 0h3m1 0h1m2 0h1m5 0h2m1 0h1M1 24.5h1m5 0h1m3 0h1m1 0h1m1 0h4m1 0h3m2 0h1M1 25.5h7m1 0h1m4 0h2m2 0h8"/></svg>
           <div class="slide-qr-meta">
             <span class="slide-qr-label">Try live app</span>
             <span class="slide-qr-url">jammap.vercel.app</span>
@@ -1822,7 +1845,7 @@
       <div class="notes-body" id="notesBody"></div>
     </aside>
 
-    <!-- Minimal Bottom HUD -->
+    <!-- Bottom Instrument HUD -->
     <footer class="deck-hud">
       <div class="hud-progress-track">
         <div class="hud-progress" id="progressBar"></div>
@@ -1839,7 +1862,6 @@
           <span class="kbd">←</span>
           <span class="kbd">→</span>
           <span class="kbd">N</span>
-          <span class="kbd">D</span>
           <span class="kbd">F</span>
           <span class="kbd">P</span>
         </span>
@@ -1862,8 +1884,6 @@
   const notesDrawer = document.getElementById('notesDrawer');
   const notesTitle = document.getElementById('notesTitle');
   const notesBody = document.getElementById('notesBody');
-  const themeToggle = document.getElementById('themeToggle');
-  const themeLabel = document.getElementById('themeLabel');
 
   let current = 0;
   const total = slides.length;
@@ -1913,17 +1933,6 @@
     notesDrawer.classList.toggle('open');
   }
 
-  function toggleTheme() {
-    const isNight = document.documentElement.getAttribute('data-theme') === 'night';
-    if (isNight) {
-      document.documentElement.removeAttribute('data-theme');
-      themeLabel.textContent = 'Night watch';
-    } else {
-      document.documentElement.setAttribute('data-theme', 'night');
-      themeLabel.textContent = 'Day chart';
-    }
-  }
-
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
       if (document.documentElement.requestFullscreen) {
@@ -1939,7 +1948,6 @@
   document.getElementById('notesBtn').addEventListener('click', toggleNotes);
   document.getElementById('closeNotesBtn').addEventListener('click', toggleNotes);
   document.getElementById('fsBtn').addEventListener('click', toggleFullscreen);
-  themeToggle.addEventListener('click', toggleTheme);
 
   document.addEventListener('keydown', function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1972,11 +1980,6 @@
       case 'N':
         e.preventDefault();
         toggleNotes();
-        break;
-      case 'd':
-      case 'D':
-        e.preventDefault();
-        toggleTheme();
         break;
       case 'p':
       case 'P':
