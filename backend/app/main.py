@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import socket
+import time
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
@@ -70,12 +71,26 @@ class ConnectionManager:
 store = TacticalStore(initial_scenario="baltic_kaliningrad")
 ws_manager = ConnectionManager()
 SIM_TICK_SECONDS = 1.5
+IS_VERCEL = os.getenv("VERCEL") == "1"
+_last_tick_mono = time.monotonic()
+
+
+def _maybe_lazy_tick() -> None:
+    """In serverless deployments (e.g. Vercel), advance the simulator lazily on poll requests."""
+    global _last_tick_mono
+    now = time.monotonic()
+    elapsed = now - _last_tick_mono
+    if elapsed >= SIM_TICK_SECONDS:
+        _last_tick_mono = now
+        store.tick_simulation(dt_sec=min(elapsed, 6.0))
 
 
 async def _simulation_loop() -> None:
     """Background coroutine ticking the tactical simulator and pushing WebSocket updates."""
+    global _last_tick_mono
     while True:
         await asyncio.sleep(SIM_TICK_SECONDS)
+        _last_tick_mono = time.monotonic()
         store.tick_simulation(dt_sec=SIM_TICK_SECONDS)
         state_dict = store.get_state().model_dump()
         await ws_manager.broadcast_json(state_dict)
@@ -83,6 +98,9 @@ async def _simulation_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if IS_VERCEL:
+        yield
+        return
     task = asyncio.create_task(_simulation_loop())
     try:
         yield
@@ -157,6 +175,8 @@ async def get_health() -> HealthResponse:
 
 @app.get("/api/state", response_model=TacticalState)
 async def get_state() -> TacticalState:
+    if IS_VERCEL:
+        _maybe_lazy_tick()
     return store.get_state()
 
 
