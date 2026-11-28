@@ -154,12 +154,16 @@ export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) =
   // Compute non-overlapping viewport-safe card position
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const cardW = Math.min(384, vw - 32);
+  const isCompactMobile = vw <= 720;
+  const cardW = isCompactMobile ? vw - 24 : Math.min(384, vw - 32);
   const approxCardH = 264;
   let cardTop = Math.round((vh - approxCardH) / 2);
   let cardLeft = Math.round((vw - cardW) / 2);
 
-  if (rect) {
+  if (isCompactMobile) {
+    cardLeft = 12;
+    cardTop = Math.max(68, vh - approxCardH - 16);
+  } else if (rect) {
     const spaceBelow = vh - (rect.top + rect.height) - 16;
     const spaceAbove = rect.top - 16;
     const spaceLeft = rect.left - 16;

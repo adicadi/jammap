@@ -58,6 +58,8 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
   const [flyToRequest, setFlyToRequest] = useState<FlyToRequest | null>(null);
   const [guideOpen, setGuideOpen] = useState<boolean>(() => {
     if (guideTrigger > 0) return true;
+    // Keep mobile view unobstructed on first open; guide remains 1 tap away via Guide button
+    if (typeof window !== 'undefined' && window.innerWidth <= 840) return false;
     try {
       return localStorage.getItem(LIVE_GUIDE_STORAGE_KEY) !== '1';
     } catch {

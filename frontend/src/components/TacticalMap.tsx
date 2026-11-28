@@ -101,12 +101,25 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
   const [cursorCoords, setCursorCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [basemap, setBasemap] = useState<'chart' | 'satellite'>('chart');
+  const [layersOpen, setLayersOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 840 : true,
+  );
   const [layers, setLayers] = useState<MapLayerVisibility>({
     nodes: true,
     realOnly: false,
     emitters: true,
     aircraft: true,
   });
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth > 840) {
+        setLayersOpen(true);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -526,14 +539,16 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             className={`comparator-btn ${adsbOnly ? 'active' : ''}`}
             onClick={() => onToggleAdsbOnly(true)}
           >
-            Aircraft ADS-B only
+            <span className="cmp-desktop">Aircraft ADS-B only</span>
+            <span className="cmp-mobile">ADS-B</span>
           </button>
           <button
             type="button"
             className={`comparator-btn ${!adsbOnly ? 'active' : ''}`}
             onClick={() => onToggleAdsbOnly(false)}
           >
-            Jammap ground layer
+            <span className="cmp-desktop">Jammap ground layer</span>
+            <span className="cmp-mobile">Jammap</span>
           </button>
           <span className="keycap" title="Press B to flip views">
             B
@@ -575,13 +590,35 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         )}
       </div>
 
-      {/* Top-Right Map Layer Panel */}
-      <div className="map-hud-topright">
-        <div className="map-layer-panel" data-tour="layers">
-          <div className="map-panel-title">
-            <Layers size={16} strokeWidth={1.5} className="icon-muted" />
-            <span>Map layers</span>
-          </div>
+      {/* Top-Right Map Layer Panel (collapsible trigger on mobile) */}
+      <div className="map-hud-topright" data-tour="layers">
+        <button
+          type="button"
+          className={`btn layers-mobile-toggle ${layersOpen ? 'active' : ''}`}
+          onClick={() => setLayersOpen((v) => !v)}
+          aria-expanded={layersOpen}
+          aria-label={layersOpen ? 'Close map layers' : 'Open map layers'}
+        >
+          <Layers size={16} strokeWidth={1.5} />
+          <span>Layers</span>
+        </button>
+
+        {layersOpen && (
+          <div className="map-layer-panel">
+            <div className="map-panel-title">
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <Layers size={16} strokeWidth={1.5} className="icon-muted" />
+                <span>Map layers</span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-icon-only btn-sm layers-close-mobile"
+                onClick={() => setLayersOpen(false)}
+                aria-label="Close map layers"
+              >
+                <X size={16} strokeWidth={1.5} />
+              </button>
+            </div>
 
           <label className="layer-toggle-row">
             <span className="layer-toggle-left">
@@ -672,6 +709,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             </button>
           </div>
         </div>
+        )}
       </div>
 
       {/* Bottom-Left Chart Legend */}
