@@ -7,6 +7,8 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BACKEND_DIR="${ROOT_DIR}/backend"
 FRONTEND_DIR="${ROOT_DIR}/frontend"
 UVICORN_BIN="${BACKEND_DIR}/.venv/bin/uvicorn"
+PUBLIC_URL_FILE="/tmp/jammap_public_url"
+TUNNEL_LOG="/tmp/jammap_tunnel.log"
 
 # Auto-detect macOS LAN IP (en0 -> en1 -> 127.0.0.1)
 LAN_IP=""
@@ -19,7 +21,7 @@ fi
 
 if [[ ! -x "${UVICORN_BIN}" ]]; then
     echo "[ERROR] FastAPI venv uvicorn not found at: ${UVICORN_BIN}" >&2
-    echo "        Create it first, e.g.: python3 -m venv backend/.venv && backend/.venv/bin/pip install -r backend/requirements.txt" >&2
+    echo "        Create it first: python3 -m venv backend/.venv && backend/.venv/bin/pip install -r backend/requirements.txt" >&2
     exit 1
 fi
 
@@ -28,8 +30,18 @@ if [[ ! -d "${FRONTEND_DIR}" ]]; then
     exit 1
 fi
 
+# Ensure production bundle exists so the single-port HTTPS phone tunnel serves / and /sensor directly
+if [[ ! -f "${FRONTEND_DIR}/dist/index.html" ]]; then
+    echo "[JAMMAP] Building frontend production bundle for HTTPS phone tunnel..."
+    npm --prefix "${FRONTEND_DIR}" run build
+fi
+
+rm -f "${PUBLIC_URL_FILE}" "${TUNNEL_LOG}"
+
 BACKEND_PID=""
 FRONTEND_PID=""
+TUNNEL_PID=""
+WATCHER_PID=""
 CLEANED_UP=0
 
 cleanup() {
@@ -38,15 +50,18 @@ cleanup() {
     fi
     CLEANED_UP=1
     echo ""
-    echo "[JAMMAP] Shutting down C2 Backend and Tactical Frontend..."
-    if [[ -n "${FRONTEND_PID}" ]] && kill -0 "${FRONTEND_PID}" 2>/dev/null; then
-        kill -TERM "${FRONTEND_PID}" 2>/dev/null || true
-    fi
-    if [[ -n "${BACKEND_PID}" ]] && kill -0 "${BACKEND_PID}" 2>/dev/null; then
-        kill -TERM "${BACKEND_PID}" 2>/dev/null || true
-    fi
-    wait "${FRONTEND_PID}" 2>/dev/null || true
-    wait "${BACKEND_PID}" 2>/dev/null || true
+    echo "[JAMMAP] Shutting down C2 Backend, Frontend, and HTTPS Phone Tunnel..."
+    for pid in "${WATCHER_PID}" "${TUNNEL_PID}" "${FRONTEND_PID}" "${BACKEND_PID}"; do
+        if [[ -n "${pid}" ]] && kill -0 "${pid}" 2>/dev/null; then
+            kill -TERM "${pid}" 2>/dev/null || true
+        fi
+    done
+    for pid in "${WATCHER_PID}" "${TUNNEL_PID}" "${FRONTEND_PID}" "${BACKEND_PID}"; do
+        if [[ -n "${pid}" ]]; then
+            wait "${pid}" 2>/dev/null || true
+        fi
+    done
+    rm -f "${PUBLIC_URL_FILE}"
     echo "[JAMMAP] All processes terminated cleanly."
 }
 
@@ -61,7 +76,7 @@ echo "  LAN QR Sensor URL    : http://${LAN_IP}:5173/sensor"
 echo "  Backend API (LAN)    : http://${LAN_IP}:8000"
 echo "  API Docs (Swagger)   : http://localhost:8000/docs"
 echo "------------------------------------------------------------------------"
-echo "  Android Raw App URL  : http://${LAN_IP}:8000"
+echo "  Phone Tunnel (HTTPS) : Connecting via localhost.run (auto-fills QR)..."
 echo "  GNSSLogger Pull Cmd  : ./scripts/pull_android_gnss.sh"
 echo "========================================================================"
 echo ""
@@ -69,6 +84,8 @@ echo ""
 echo "[JAMMAP] Launching FastAPI C2 Backend on 0.0.0.0:8000..."
 (
     cd "${BACKEND_DIR}"
+    export JAMMAP_LAN_IP="${LAN_IP}"
+    export JAMMAP_PUBLIC_URL_FILE="${PUBLIC_URL_FILE}"
     exec "${UVICORN_BIN}" app.main:app --host 0.0.0.0 --port 8000 --reload
 ) &
 BACKEND_PID=$!
@@ -77,10 +94,44 @@ echo "[JAMMAP] Launching Vite Tactical Frontend on 0.0.0.0:5173..."
 npm --prefix "${FRONTEND_DIR}" run dev -- --host 0.0.0.0 --port 5173 &
 FRONTEND_PID=$!
 
-# Wait until either child exits (macOS ships Bash 3.2, so avoid `wait -n`)
+# Start automatic zero-config HTTPS tunnel for phones on ANY Wi-Fi or 5G (bypasses venue AP isolation)
+if command -v ssh >/dev/null 2>&1; then
+    ssh -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null \
+        -o ServerAliveInterval=30 \
+        -o ConnectTimeout=10 \
+        -o ExitOnForwardFailure=yes \
+        -R 80:localhost:8000 \
+        nokey@localhost.run > "${TUNNEL_LOG}" 2>&1 &
+    TUNNEL_PID=$!
+
+    (
+        for _ in $(seq 1 30); do
+            if [[ -f "${TUNNEL_LOG}" ]]; then
+                URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.(lhr\.life|localhost\.run)' "${TUNNEL_LOG}" 2>/dev/null | head -n 1 || true)"
+                if [[ -n "${URL}" ]]; then
+                    echo "${URL}" > "${PUBLIC_URL_FILE}"
+                    echo ""
+                    echo "========================================================================"
+                    echo "  [PHONE QR READY — WORKS ON ANY 5G / VENUE WI-FI + LIVE GPS]"
+                    echo "  Public HTTPS Dashboard : ${URL}"
+                    echo "  Public HTTPS /sensor   : ${URL}/sensor"
+                    echo "  (Connect Phone QR modal now auto-fills this URL automatically!)"
+                    echo "========================================================================"
+                    echo ""
+                    break
+                fi
+            fi
+            sleep 1
+        done
+    ) &
+    WATCHER_PID=$!
+fi
+
+# Keep running as long as Backend and Frontend are alive (tunnel is optional fallback)
 while kill -0 "${BACKEND_PID}" 2>/dev/null && kill -0 "${FRONTEND_PID}" 2>/dev/null; do
     sleep 1
 done
 
-echo "[JAMMAP] A child process exited; stopping remaining services..."
+echo "[JAMMAP] A core service exited; stopping remaining services..."
 cleanup

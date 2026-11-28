@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import socket
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
@@ -110,6 +112,36 @@ async def _broadcast_current_state() -> None:
     await ws_manager.broadcast_json(store.get_state().model_dump())
 
 
+def _detect_lan_ip() -> Optional[str]:
+    env_ip = os.getenv("JAMMAP_LAN_IP", "").strip()
+    if env_ip and env_ip != "127.0.0.1":
+        return env_ip
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 80))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except Exception:
+        pass
+    return None
+
+
+def _read_public_url() -> Optional[str]:
+    env_url = os.getenv("JAMMAP_PUBLIC_URL", "").strip()
+    if env_url.startswith("https://") or env_url.startswith("http://"):
+        return env_url.rstrip("/")
+    url_file = Path(os.getenv("JAMMAP_PUBLIC_URL_FILE", "/tmp/jammap_public_url"))
+    try:
+        if url_file.is_file():
+            val = url_file.read_text(encoding="utf-8").strip().rstrip("/")
+            if val.startswith("https://") or val.startswith("http://"):
+                return val
+    except Exception:
+        pass
+    return None
+
+
 @app.get("/api/health", response_model=HealthResponse)
 async def get_health() -> HealthResponse:
     state = store.get_state()
@@ -118,6 +150,8 @@ async def get_health() -> HealthResponse:
         active_nodes=state.stats.total_nodes,
         active_threats=state.stats.jammed_nodes + state.stats.spoofed_nodes,
         scenario=state.scenario,
+        lan_ip=_detect_lan_ip(),
+        public_url=_read_public_url(),
     )
 
 

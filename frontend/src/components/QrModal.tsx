@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Check, Copy, ExternalLink, Smartphone, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, RefreshCw, Smartphone, Wifi, X } from 'lucide-react';
 
 interface QrModalProps {
   open: boolean;
@@ -9,11 +9,39 @@ interface QrModalProps {
 
 export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
   const [baseOrigin, setBaseOrigin] = useState(() => window.location.origin);
+  const [publicUrl, setPublicUrl] = useState<string | null>(null);
+  const [lanIp, setLanIp] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   const normalizedOrigin = baseOrigin.trim().replace(/\/+$/, '');
   const sensorUrl = `${normalizedOrigin}/sensor`;
+
+  const syncNetworkEndpoints = useCallback(async () => {
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data: { lan_ip?: string | null; public_url?: string | null } = await res.json();
+      setPublicUrl(data.public_url || null);
+      setLanIp(data.lan_ip || null);
+      if (data.public_url) {
+        setBaseOrigin(data.public_url);
+      } else if (
+        data.lan_ip &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ) {
+        const port = window.location.port ? `:${window.location.port}` : '';
+        setBaseOrigin(`${window.location.protocol}//${data.lan_ip}${port}`);
+      }
+    } catch {
+      // keep current origin on error
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    void syncNetworkEndpoints();
+  }, [open, syncNetworkEndpoints]);
 
   useEffect(() => {
     if (!open) return;
@@ -137,28 +165,61 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
           </div>
 
           <div>
-            <label
-              htmlFor="lan-host-input"
-              className="mono"
+            <div
               style={{
-                display: 'block',
-                fontSize: 10,
-                color: 'var(--text-muted)',
-                letterSpacing: '0.08em',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
                 marginBottom: 5,
               }}
             >
-              LAN HOST ORIGIN (SWAP LOCALHOST FOR MAC LAN IP)
-            </label>
+              <label
+                htmlFor="lan-host-input"
+                className="mono"
+                style={{
+                  fontSize: 10,
+                  color: 'var(--text-muted)',
+                  letterSpacing: '0.08em',
+                }}
+              >
+                SENSOR HOST ORIGIN (AUTO-DETECTED)
+              </label>
+              <button
+                type="button"
+                className="tac-btn"
+                style={{ height: 22, padding: '0 7px', fontSize: 10 }}
+                onClick={() => void syncNetworkEndpoints()}
+                title="Re-check public HTTPS tunnel and LAN IP"
+              >
+                <RefreshCw size={10} />
+                <span>Refresh</span>
+              </button>
+            </div>
             <input
               id="lan-host-input"
               type="text"
               className="tac-input"
               value={baseOrigin}
               onChange={(e) => setBaseOrigin(e.target.value)}
-              placeholder="http://192.168.1.118:5173"
+              placeholder="https://xxxx.lhr.life or http://192.168.1.118:5173"
             />
-            {isLocalhost && (
+            {publicUrl && normalizedOrigin === publicUrl ? (
+              <div
+                className="mono"
+                style={{
+                  marginTop: 5,
+                  fontSize: 10,
+                  color: 'var(--nominal)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  lineHeight: 1.4,
+                }}
+              >
+                <Wifi size={11} />
+                <span>PUBLIC HTTPS TUNNEL ACTIVE — WORKS ON ANY 5G / WI-FI PHONE + LIVE GPS</span>
+              </div>
+            ) : isLocalhost ? (
               <div
                 className="mono"
                 style={{
@@ -168,10 +229,11 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
                   lineHeight: 1.4,
                 }}
               >
-                Tip: Replace <code>localhost</code> with your Mac&apos;s Wi-Fi IP (e.g.{' '}
-                <code>http://192.168.1.118:5173</code>) so phones can reach this server.
+                Tip: Replace <code>localhost</code> with your Mac&apos;s LAN IP
+                {lanIp ? ` (http://${lanIp}:5173)` : ''} or run <code>./scripts/run_dev.sh</code>{' '}
+                to auto-open a public HTTPS phone tunnel.
               </div>
-            )}
+            ) : null}
           </div>
 
           <div

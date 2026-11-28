@@ -178,6 +178,8 @@ class HealthResponse(BaseModel):
     active_nodes: int
     active_threats: int
     scenario: str
+    lan_ip: Optional[str] = None
+    public_url: Optional[str] = None
 
 
 class InjectEventRequest(BaseModel):
