@@ -1,0 +1,311 @@
+"""FastAPI application for JAMMAP Backend (REST + WebSocket Live Feed)."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set
+
+from fastapi import (
+    FastAPI,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from .cot import emitter_to_cot_xml, emitters_to_cot_xml, emitters_to_geojson
+from .gnss_logger import parse_gnsslogger_csv
+from .models import (
+    HealthResponse,
+    InjectEventRequest,
+    ScenarioName,
+    ScenarioSwitchResponse,
+    SyncBatchRequest,
+    SyncBatchResponse,
+    TacticalState,
+    TelemetryIn,
+    TelemetryRecord,
+    UploadGnssLoggerResponse,
+)
+from .store import TacticalStore
+
+
+class ConnectionManager:
+    """Manages active `/ws/live` WebSocket clients and broadcasts state snapshots."""
+
+    def __init__(self) -> None:
+        self._connections: Set[WebSocket] = set()
+
+    async def connect(self, websocket: WebSocket) -> None:
+        await websocket.accept()
+        self._connections.add(websocket)
+
+    def disconnect(self, websocket: WebSocket) -> None:
+        self._connections.discard(websocket)
+
+    async def broadcast_json(self, payload: Dict[str, Any]) -> None:
+        if not self._connections:
+            return
+        stale: List[WebSocket] = []
+        for ws in list(self._connections):
+            try:
+                await ws.send_json(payload)
+            except Exception:
+                stale.append(ws)
+        for ws in stale:
+            self._connections.discard(ws)
+
+
+store = TacticalStore(initial_scenario="baltic_kaliningrad")
+ws_manager = ConnectionManager()
+SIM_TICK_SECONDS = 1.5
+
+
+async def _simulation_loop() -> None:
+    """Background coroutine ticking the tactical simulator and pushing WebSocket updates."""
+    while True:
+        await asyncio.sleep(SIM_TICK_SECONDS)
+        store.tick_simulation(dt_sec=SIM_TICK_SECONDS)
+        state_dict = store.get_state().model_dump()
+        await ws_manager.broadcast_json(state_dict)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    task = asyncio.create_task(_simulation_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+app = FastAPI(
+    title="JAMMAP EW Intelligence API",
+    description="Crowdsourced Ground-Level GNSS Jamming & Spoofing Intelligence Network",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+async def _broadcast_current_state() -> None:
+    await ws_manager.broadcast_json(store.get_state().model_dump())
+
+
+@app.get("/api/health", response_model=HealthResponse)
+async def get_health() -> HealthResponse:
+    state = store.get_state()
+    return HealthResponse(
+        status="ok",
+        active_nodes=state.stats.total_nodes,
+        active_threats=state.stats.jammed_nodes + state.stats.spoofed_nodes,
+        scenario=state.scenario,
+    )
+
+
+@app.get("/api/state", response_model=TacticalState)
+async def get_state() -> TacticalState:
+    return store.get_state()
+
+
+@app.post("/api/telemetry", response_model=TelemetryRecord)
+async def post_telemetry(payload: TelemetryIn) -> TelemetryRecord:
+    record = store.ingest_telemetry(payload, is_real_hardware=True, recompute=True)
+    await _broadcast_current_state()
+    return record
+
+
+@app.post("/api/sync-batch", response_model=SyncBatchResponse)
+async def post_sync_batch(payload: SyncBatchRequest) -> SyncBatchResponse:
+    # Ensure store-and-forward mode is preserved for offline burst uploads
+    normalized = [
+        rec.model_copy(
+            update={
+                "device_id": payload.device_id,
+                "delivery_mode": "store_forward",
+            }
+        )
+        for rec in payload.records
+    ]
+    records = store.ingest_batch(
+        normalized, device_id_override=payload.device_id, is_real_hardware=True
+    )
+    threats = sum(1 for r in records if r.classification in ("jamming", "spoofing"))
+    await _broadcast_current_state()
+    return SyncBatchResponse(
+        ingested=len(records),
+        threats_detected=threats,
+        records=records,
+    )
+
+
+@app.post("/api/upload-gnsslogger", response_model=UploadGnssLoggerResponse)
+async def post_upload_gnsslogger(
+    request: Request,
+    file: Optional[UploadFile] = File(default=None),
+    device_id: str = Query(default="android-gnsslogger-01"),
+) -> UploadGnssLoggerResponse:
+    """Ingest a Google Android GNSSLogger CSV via multipart file upload or raw text body."""
+    csv_text = ""
+    if file is not None:
+        raw_bytes = await file.read()
+        csv_text = raw_bytes.decode("utf-8", errors="replace")
+    else:
+        raw_bytes = await request.body()
+        csv_text = raw_bytes.decode("utf-8", errors="replace")
+
+    if not csv_text.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Empty GNSSLogger payload. Upload a CSV file or raw GNSSLogger text body.",
+        )
+
+    epochs, parse_meta = parse_gnsslogger_csv(
+        csv_text=csv_text,
+        device_id=device_id,
+    )
+    if not epochs:
+        raise HTTPException(
+            status_code=400,
+            detail="No valid GNSSLogger `Raw` measurement epochs found in CSV.",
+        )
+
+    records = store.ingest_batch(
+        epochs, device_id_override=device_id, is_real_hardware=True
+    )
+    counts = {
+        "normal": sum(1 for r in records if r.classification == "normal"),
+        "multipath": sum(1 for r in records if r.classification == "multipath"),
+        "jamming": sum(1 for r in records if r.classification == "jamming"),
+        "spoofing": sum(1 for r in records if r.classification == "spoofing"),
+    }
+    summary = {
+        **parse_meta,
+        "classifications": counts,
+        "threats_detected": counts["jamming"] + counts["spoofing"],
+    }
+
+    await _broadcast_current_state()
+    return UploadGnssLoggerResponse(
+        epochs_ingested=len(records),
+        summary=summary,
+        records=records,
+    )
+
+
+@app.post("/api/scenario/inject", response_model=TacticalState)
+async def post_scenario_inject(payload: InjectEventRequest) -> TacticalState:
+    """Inject a live synthetic jamming or spoofing wave at (lat, lon) for demo triangulation."""
+    store.inject_event(
+        threat_type=payload.threat_type,
+        lat=payload.lat,
+        lon=payload.lon,
+        radius_m=payload.radius_m,
+        node_count=payload.node_count,
+    )
+    state = store.get_state()
+    await ws_manager.broadcast_json(state.model_dump())
+    return state
+
+
+@app.post("/api/scenario/{name}", response_model=ScenarioSwitchResponse)
+async def post_scenario_switch(
+    name: ScenarioName,
+    reset_simulated: bool = Query(default=True),
+) -> ScenarioSwitchResponse:
+    """Switch active scenario while preserving real hardware sensor nodes."""
+    store.switch_scenario(scenario=name, reset_simulated=reset_simulated)
+    state = store.get_state()
+    await ws_manager.broadcast_json(state.model_dump())
+    return ScenarioSwitchResponse(
+        scenario=state.scenario,
+        message=f"Switched active scenario to {state.scenario}",
+        active_nodes=state.stats.total_nodes,
+        active_emitters=state.stats.active_emitters,
+    )
+
+
+@app.get("/api/cot")
+async def get_all_cot() -> Response:
+    """Export all active emitters as MIL-STD-2525 ATAK Cursor-on-Target (CoT) XML."""
+    xml_data = emitters_to_cot_xml(store.get_emitters())
+    return Response(content=xml_data, media_type="application/xml")
+
+
+@app.get("/api/cot/{emitter_id}")
+async def get_emitter_cot(emitter_id: str) -> Response:
+    """Export a single emitter as a MIL-STD-2525 ATAK Cursor-on-Target (CoT) XML event."""
+    emitter = store.get_emitter(emitter_id)
+    if emitter is None:
+        raise HTTPException(status_code=404, detail=f"Emitter '{emitter_id}' not found")
+    xml_data = emitter_to_cot_xml(emitter)
+    return Response(content=xml_data, media_type="application/xml")
+
+
+@app.get("/api/geojson")
+async def get_geojson() -> Dict[str, Any]:
+    """Export active emitters, affected zones, nodes, and ADS-B zones as GeoJSON."""
+    state = store.get_state()
+    return emitters_to_geojson(
+        emitters=state.emitters,
+        nodes=state.nodes,
+        aircraft_layer=state.aircraft_layer,
+    )
+
+
+@app.websocket("/ws/live")
+async def websocket_live(websocket: WebSocket) -> None:
+    """Real-time tactical state WebSocket stream."""
+    await ws_manager.connect(websocket)
+    try:
+        # Send immediate snapshot upon connection
+        await websocket.send_json(store.get_state().model_dump())
+        while True:
+            # Keep connection alive and handle optional client pings
+            msg = await websocket.receive_text()
+            if msg.strip().lower() == "ping":
+                await websocket.send_text("pong")
+    except WebSocketDisconnect:
+        ws_manager.disconnect(websocket)
+    except Exception:
+        ws_manager.disconnect(websocket)
+
+
+# Optional built frontend static serving + SPA fallback (for single-port demo/prod mode)
+FRONTEND_DIST_DIR = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+if (FRONTEND_DIST_DIR / "index.html").is_file():
+    assets_dir = FRONTEND_DIST_DIR / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    _DIST_ROOT = FRONTEND_DIST_DIR.resolve()
+    _INDEX_FILE = _DIST_ROOT / "index.html"
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa_frontend(full_path: str) -> FileResponse:
+        # Never shadow unknown API/WebSocket paths with index.html
+        if full_path.startswith("api/") or full_path == "api" or full_path.startswith("ws/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        if full_path:
+            candidate = (_DIST_ROOT / full_path).resolve()
+            if candidate.is_file() and candidate.is_relative_to(_DIST_ROOT):
+                return FileResponse(str(candidate))
+        return FileResponse(str(_INDEX_FILE))

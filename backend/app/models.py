@@ -1,0 +1,195 @@
+"""Pydantic v2 request and response models matching docs/ARCHITECTURE.md."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Literal, Optional
+from pydantic import BaseModel, Field, field_validator
+
+
+Classification = Literal["normal", "multipath", "jamming", "spoofing"]
+ThreatType = Literal["jamming", "spoofing"]
+DeliveryMode = Literal["live", "store_forward"]
+ScenarioName = Literal["baltic_kaliningrad", "black_sea", "berlin_live"]
+
+
+def utc_now_iso() -> str:
+    """Return current UTC timestamp in ISO-8601 Z format."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class ConstellationMetrics(BaseModel):
+    count: int = Field(default=0, ge=0)
+    mean_cn0: float = Field(default=0.0, ge=0.0, le=70.0)
+
+
+class TelemetryIn(BaseModel):
+    device_id: str = Field(..., min_length=1, max_length=128)
+    device_type: str = Field(default="mobile_pwa", min_length=1, max_length=64)
+    timestamp: Optional[str] = Field(default=None)
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    altitude_m: Optional[float] = Field(default=0.0)
+    accuracy_m: Optional[float] = Field(default=5.0, ge=0.0)
+    mean_cn0_dbhz: float = Field(default=36.0, ge=0.0, le=70.0)
+    cn0_std_dbhz: Optional[float] = Field(default=None, ge=0.0)
+    agc_db: Optional[float] = Field(default=None)
+    agc_baseline_db: Optional[float] = Field(default=None)
+    satellites_visible: int = Field(default=12, ge=0)
+    satellites_used: int = Field(default=10, ge=0)
+    constellations: Dict[str, ConstellationMetrics] = Field(default_factory=dict)
+    clock_bias_ns: Optional[float] = Field(default=None)
+    clock_bias_jump_ns: Optional[float] = Field(default=None)
+    gnss_speed_mps: Optional[float] = Field(default=None, ge=0.0)
+    imu_speed_mps: Optional[float] = Field(default=None, ge=0.0)
+    constellation_divergence_m: Optional[float] = Field(default=None, ge=0.0)
+    delivery_mode: DeliveryMode = Field(default="live")
+    simulated_label: Optional[str] = Field(default=None)
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def normalize_timestamp(cls, value: Any) -> str:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return utc_now_iso()
+        return str(value).strip()
+
+
+class TelemetryRecord(TelemetryIn):
+    id: str
+    timestamp: str
+    classification: Classification
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    severity: float = Field(..., ge=0.0, le=1.0)
+    reasons: List[str] = Field(default_factory=list)
+    agc_delta_db: Optional[float] = None
+
+
+class SyncBatchRequest(BaseModel):
+    device_id: str = Field(..., min_length=1, max_length=128)
+    records: List[TelemetryIn] = Field(default_factory=list)
+
+
+class SyncBatchResponse(BaseModel):
+    ingested: int
+    threats_detected: int
+    records: List[TelemetryRecord]
+
+
+class UploadGnssLoggerResponse(BaseModel):
+    epochs_ingested: int
+    summary: Dict[str, Any]
+    records: List[TelemetryRecord]
+
+
+class NodeHistoryPoint(BaseModel):
+    timestamp: str
+    mean_cn0_dbhz: float
+    agc_delta_db: Optional[float] = None
+    classification: Classification
+    satellites_used: int
+
+
+class NodeState(BaseModel):
+    device_id: str
+    device_type: str
+    lat: float
+    lon: float
+    altitude_m: Optional[float] = 0.0
+    accuracy_m: Optional[float] = 5.0
+    classification: Classification
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    severity: float = Field(..., ge=0.0, le=1.0)
+    mean_cn0_dbhz: float
+    cn0_std_dbhz: Optional[float] = None
+    agc_db: Optional[float] = None
+    agc_delta_db: Optional[float] = None
+    satellites_visible: int = 12
+    satellites_used: int = 10
+    constellations: Dict[str, ConstellationMetrics] = Field(default_factory=dict)
+    clock_bias_jump_ns: Optional[float] = None
+    gnss_speed_mps: Optional[float] = None
+    imu_speed_mps: Optional[float] = None
+    constellation_divergence_m: Optional[float] = None
+    delivery_mode: DeliveryMode = "live"
+    last_seen: str
+    reasons: List[str] = Field(default_factory=list)
+    history: List[NodeHistoryPoint] = Field(default_factory=list)
+
+
+class EmitterEstimate(BaseModel):
+    id: str
+    threat_type: ThreatType
+    estimated_lat: float
+    estimated_lon: float
+    cep_radius_m: float
+    affected_radius_m: float
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    estimated_erp_w: float
+    corroborating_nodes: int
+    first_detected: str
+    last_updated: str
+    region_label: str
+    aircraft_visible: bool
+    reasons: List[str] = Field(default_factory=list)
+    node_ids: List[str] = Field(default_factory=list)
+
+
+class AircraftZone(BaseModel):
+    id: str
+    lat: float
+    lon: float
+    radius_m: float
+    nic_degradation: float = Field(..., ge=0.0, le=1.0)
+    label: str
+
+
+class AlertItem(BaseModel):
+    id: str
+    timestamp: str
+    device_id: str
+    classification: Classification
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    lat: float
+    lon: float
+    summary: str
+
+
+class TacticalStats(BaseModel):
+    total_nodes: int
+    jammed_nodes: int
+    spoofed_nodes: int
+    multipath_filtered: int
+    active_emitters: int
+    store_forward_packets: int
+    aircraft_blindspot_pct: int
+
+
+class TacticalState(BaseModel):
+    scenario: str
+    stats: TacticalStats
+    nodes: List[NodeState]
+    emitters: List[EmitterEstimate]
+    aircraft_layer: List[AircraftZone]
+    recent_alerts: List[AlertItem]
+
+
+class HealthResponse(BaseModel):
+    status: str = "ok"
+    active_nodes: int
+    active_threats: int
+    scenario: str
+
+
+class InjectEventRequest(BaseModel):
+    threat_type: ThreatType
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    radius_m: float = Field(default=1200.0, gt=50.0, le=200000.0)
+    node_count: int = Field(default=6, ge=1, le=50)
+
+
+class ScenarioSwitchResponse(BaseModel):
+    scenario: str
+    message: str
+    active_nodes: int
+    active_emitters: int
