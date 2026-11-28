@@ -367,6 +367,14 @@ body,
   font-family: var(--font-sans);
 }
 
+.tactical-dark-tiles {
+  filter: invert(100%) hue-rotate(190deg) brightness(0.76) contrast(1.08) saturate(0.55);
+}
+
+.tactical-sat-tiles {
+  filter: brightness(0.68) contrast(1.1) saturate(0.72);
+}
+
 .map-stage.inject-crosshair .leaflet-container,
 .map-stage.inject-crosshair .leaflet-interactive {
   cursor: crosshair !important;

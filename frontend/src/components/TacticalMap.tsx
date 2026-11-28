@@ -62,6 +62,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const darkTileRef = useRef<L.TileLayer | null>(null);
+  const satTileRef = useRef<L.TileLayer | null>(null);
   const aircraftGroupRef = useRef<L.LayerGroup | null>(null);
   const emitterGroupRef = useRef<L.LayerGroup | null>(null);
   const nodeGroupRef = useRef<L.LayerGroup | null>(null);
@@ -76,6 +78,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   onCenterChangeRef.current = onCenterChange;
 
   const [cursorCoords, setCursorCoords] = useState<{ lat: number; lon: number } | null>(null);
+  const [basemap, setBasemap] = useState<'dark' | 'satellite'>('dark');
   const [layers, setLayers] = useState<MapLayerVisibility>({
     nodes: true,
     emitters: true,
@@ -97,11 +100,26 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       worldCopyJump: true,
     });
 
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-      subdomains: 'abcd',
+    // Free, zero-API-key OpenStreetMap tiles styled with tactical obsidian CSS filter
+    const darkTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
-    }).addTo(map);
+      className: 'tactical-dark-tiles',
+    });
+
+    // Optional free Esri World Imagery satellite layer for coastal/tactical inspection
+    const satTiles = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18,
+        className: 'tactical-sat-tiles',
+      },
+    );
+
+    darkTiles.addTo(map);
+    darkTileRef.current = darkTiles;
+    satTileRef.current = satTiles;
 
     aircraftGroupRef.current = L.layerGroup().addTo(map);
     emitterGroupRef.current = L.layerGroup().addTo(map);
@@ -136,12 +154,29 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     return () => {
       map.remove();
       mapRef.current = null;
+      darkTileRef.current = null;
+      satTileRef.current = null;
       aircraftGroupRef.current = null;
       emitterGroupRef.current = null;
       nodeGroupRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Switch basemap between Dark Tactical (OSM) and Satellite (Esri)
+  useEffect(() => {
+    const map = mapRef.current;
+    const dark = darkTileRef.current;
+    const sat = satTileRef.current;
+    if (!map || !dark || !sat) return;
+    if (basemap === 'dark') {
+      if (map.hasLayer(sat)) map.removeLayer(sat);
+      if (!map.hasLayer(dark)) dark.addTo(map);
+    } else {
+      if (map.hasLayer(dark)) map.removeLayer(dark);
+      if (!map.hasLayer(sat)) sat.addTo(map);
+    }
+  }, [basemap]);
 
   // Auto-flyTo when scenario changes
   useEffect(() => {
@@ -481,6 +516,34 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               {aircraftLayer.length}
             </span>
           </label>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: 4,
+              marginTop: 7,
+              paddingTop: 7,
+              borderTop: '1px solid var(--border-hairline)',
+            }}
+          >
+            <button
+              type="button"
+              className={`scenario-pill ${basemap === 'dark' ? 'active' : ''}`}
+              style={{ padding: '4px 6px', fontSize: 10, textAlign: 'center' }}
+              onClick={() => setBasemap('dark')}
+            >
+              DARK MAP
+            </button>
+            <button
+              type="button"
+              className={`scenario-pill ${basemap === 'satellite' ? 'active' : ''}`}
+              style={{ padding: '4px 6px', fontSize: 10, textAlign: 'center' }}
+              onClick={() => setBasemap('satellite')}
+            >
+              SATELLITE
+            </button>
+          </div>
         </div>
       </div>
 
