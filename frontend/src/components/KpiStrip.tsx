@@ -26,7 +26,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ stats, nodes }) => {
       <div className="kpi-cell">
         <div className="kpi-label">Jammed</div>
         <div className="kpi-value-row">
-          <span className={`kpi-value ${stats.jammed_nodes > 0 ? 'accent' : ''}`}>
+          <span className={`kpi-value ${stats.jammed_nodes > 0 ? 'jamming' : ''}`}>
             {stats.jammed_nodes}
           </span>
           <span className="kpi-sub">AGC and C/N0 drop</span>
@@ -36,7 +36,9 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ stats, nodes }) => {
       <div className="kpi-cell">
         <div className="kpi-label">Spoofed</div>
         <div className="kpi-value-row">
-          <span className="kpi-value">{stats.spoofed_nodes}</span>
+          <span className={`kpi-value ${stats.spoofed_nodes > 0 ? 'accent' : ''}`}>
+            {stats.spoofed_nodes}
+          </span>
           <span className="kpi-sub">Clock or IMU split</span>
         </div>
       </div>

@@ -1,7 +1,5 @@
 import type { Classification, DeviceType, ScenarioName, SensorNode, ThreatType } from '../types';
 
-export type ThemeMode = 'day' | 'night';
-
 export interface ScenarioMeta {
   id: ScenarioName;
   label: string;
@@ -64,15 +62,17 @@ export const SCENARIO_LIST: ScenarioMeta[] = [
 ];
 
 export interface DataPalette {
+  chrome: string;
   bg: string;
   surface: string;
+  raised: string;
   fg: string;
   fgSecondary: string;
   fgMuted: string;
   line: string;
   lineStrong: string;
+  accent: string;
   jamming: string;
-  jammingInk: string;
   spoofing: string;
   multipath: string;
   nominal: string;
@@ -80,61 +80,45 @@ export interface DataPalette {
   adsbFill: string;
 }
 
-export function getDataPalette(theme: ThemeMode): DataPalette {
-  if (theme === 'night') {
-    return {
-      bg: '#111316',
-      surface: '#171a1f',
-      fg: '#e8e8e3',
-      fgSecondary: '#a1a6ae',
-      fgMuted: '#787e88',
-      line: 'rgba(232, 232, 227, 0.14)',
-      lineStrong: 'rgba(232, 232, 227, 0.78)',
-      jamming: '#e04f36',
-      jammingInk: '#eb664f',
-      spoofing: '#d69834',
-      multipath: '#8d949e',
-      nominal: '#4cc38a',
-      adsbStroke: '#8d949e',
-      adsbFill: '#8d949e',
-    };
-  }
-  return {
-    bg: '#ecece7',
-    surface: '#f4f4f0',
-    fg: '#121417',
-    fgSecondary: '#4a5058',
-    fgMuted: '#697079',
-    line: 'rgba(18, 20, 23, 0.14)',
-    lineStrong: 'rgba(18, 20, 23, 0.85)',
-    jamming: '#c83219',
-    jammingInk: '#b02812',
-    spoofing: '#a66a10',
-    multipath: '#697079',
-    nominal: '#256f4d',
-    adsbStroke: '#4a5058',
-    adsbFill: '#697079',
-  };
+export const DATA_PALETTE: DataPalette = {
+  chrome: '#0f0f10',
+  bg: '#141415',
+  surface: '#19191b',
+  raised: '#232325',
+  fg: '#ededed',
+  fgSecondary: '#a1a1a6',
+  fgMuted: '#85858b',
+  line: 'rgba(237, 237, 237, 0.08)',
+  lineStrong: 'rgba(237, 237, 237, 0.20)',
+  accent: '#e09f3e',
+  jamming: '#e5484d',
+  spoofing: '#e09f3e',
+  multipath: '#85858b',
+  nominal: '#4cc38a',
+  adsbStroke: '#a1a1a6',
+  adsbFill: '#85858b',
+};
+
+export function getDataPalette(): DataPalette {
+  return DATA_PALETTE;
 }
 
-export function getClassificationColor(classification: Classification, theme: ThemeMode): string {
-  const p = getDataPalette(theme);
+export function getClassificationColor(classification: Classification): string {
   switch (classification) {
     case 'jamming':
-      return p.jamming;
+      return DATA_PALETTE.jamming;
     case 'spoofing':
-      return p.spoofing;
+      return DATA_PALETTE.spoofing;
     case 'multipath':
-      return p.multipath;
+      return DATA_PALETTE.multipath;
     case 'normal':
     default:
-      return p.nominal;
+      return DATA_PALETTE.nominal;
   }
 }
 
-export function getThreatColor(threat: ThreatType, theme: ThemeMode): string {
-  const p = getDataPalette(theme);
-  return threat === 'jamming' ? p.jamming : p.spoofing;
+export function getThreatColor(threat: ThreatType): string {
+  return threat === 'jamming' ? DATA_PALETTE.jamming : DATA_PALETTE.spoofing;
 }
 
 export const CLASSIFICATION_LABEL: Record<Classification, string> = {

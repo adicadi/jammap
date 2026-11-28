@@ -21,7 +21,7 @@ import type {
   ThreatType,
 } from '../types';
 import { getAllCotUrl } from '../api/client';
-import { SCENARIO_LIST, SCENARIOS, type ThemeMode } from '../utils/tactical';
+import { SCENARIO_LIST, SCENARIOS } from '../utils/tactical';
 import { KpiStrip } from './KpiStrip';
 import { TacticalMap, type FlyToRequest } from './TacticalMap';
 import { ThreatFeed } from './ThreatFeed';
@@ -29,7 +29,6 @@ import { ForensicsDrawer } from './ForensicsDrawer';
 import { LIVE_GUIDE_STORAGE_KEY, LiveGuideTour } from './LiveGuideTour';
 
 interface LiveWorkspaceProps {
-  theme: ThemeMode;
   state: TacticalState;
   switchingScenario: boolean;
   uploadingCsv: boolean;
@@ -38,11 +37,9 @@ interface LiveWorkspaceProps {
   onInjectThreat: (threatType: ThreatType, lat: number, lon: number, zoom: number) => Promise<void>;
   onUploadCsv: (file: File) => Promise<{ device_id: string; lat: number; lon: number } | null>;
   onLoadSampleCsv: () => Promise<{ device_id: string; lat: number; lon: number } | null>;
-  onToggleTheme: () => void;
 }
 
 export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
-  theme,
   state,
   switchingScenario,
   uploadingCsv,
@@ -51,7 +48,6 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
   onInjectThreat,
   onUploadCsv,
   onLoadSampleCsv,
-  onToggleTheme,
 }) => {
   const [selected, setSelected] = useState<SelectedEntity>(null);
   const [injectMode, setInjectMode] = useState<ThreatType | null>(null);
@@ -120,7 +116,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
     [onSelectScenario],
   );
 
-  // Instrument keyboard shortcuts (1/2/3 sectors, B ADS-B comparator, D Day/Night, R Real phones, G Guide, Esc)
+  // Instrument keyboard shortcuts (1/2/3 sectors, B ADS-B comparator, R Real phones, G Guide, Esc)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (guideOpen) return;
@@ -151,8 +147,6 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
         void handleScenarioClick('berlin_live');
       } else if (key === 'b') {
         setAdsbOnly((prev) => !prev);
-      } else if (key === 'd') {
-        onToggleTheme();
       } else if (key === 'r') {
         setRealOnly((prev) => !prev);
       } else if (key === 'g') {
@@ -161,7 +155,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [guideOpen, switchingScenario, handleScenarioClick, onToggleTheme]);
+  }, [guideOpen, switchingScenario, handleScenarioClick]);
 
   const handleQuickInject = (threatType: ThreatType) => {
     setInjectMode(null);
@@ -350,7 +344,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
                 </button>
 
                 <div className="dropdown-divider" />
-                <div className="dropdown-section-label">Place on chart</div>
+                <div className="dropdown-section-label">Place on map</div>
                 <button
                   type="button"
                   className="dropdown-item"
@@ -490,7 +484,6 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
       <div className="live-body">
         <div className="map-column">
           <TacticalMap
-            theme={theme}
             scenario={state.scenario}
             nodes={state.nodes}
             emitters={state.emitters}
@@ -512,7 +505,6 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
           />
 
           <ForensicsDrawer
-            theme={theme}
             node={selectedNode}
             emitter={selectedEmitter}
             allNodes={state.nodes}

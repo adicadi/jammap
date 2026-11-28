@@ -4,6 +4,7 @@ import type { Emitter, NodeHistoryPoint, SensorNode } from '../types';
 import { fetchEmitterCot } from '../api/client';
 import {
   CLASSIFICATION_LABEL,
+  DATA_PALETTE,
   THREAT_LABEL,
   downloadTextFile,
   formatCoord,
@@ -13,13 +14,10 @@ import {
   formatSigned,
   formatUtcTime,
   getClassificationColor,
-  getDataPalette,
   isHardwareNode,
-  type ThemeMode,
 } from '../utils/tactical';
 
 interface ForensicsDrawerProps {
-  theme: ThemeMode;
   node: SensorNode | null;
   emitter: Emitter | null;
   allNodes: SensorNode[];
@@ -27,8 +25,8 @@ interface ForensicsDrawerProps {
   onSelectNodeById: (nodeId: string) => void;
 }
 
-const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ node, theme }) => {
-  const p = getDataPalette(theme);
+const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode }> = ({ node }) => {
+  const p = DATA_PALETTE;
   const W = 384;
   const H = 196;
   const pad = { top: 16, right: 16, bottom: 28, left: 36 };
@@ -53,7 +51,7 @@ const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ 
   const yLow = yPos(26);
   const ySpoof = yPos(34);
 
-  const markerColor = getClassificationColor(node.classification, theme);
+  const markerColor = getClassificationColor(node.classification);
   const agcAvailable = node.agc_delta_db != null && Number.isFinite(node.agc_delta_db);
   const px = xPos(agcAvailable ? (node.agc_delta_db as number) : 0);
   const py = yPos(node.mean_cn0_dbhz);
@@ -67,8 +65,8 @@ const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ 
         width: '100%',
         height: 'auto',
         display: 'block',
-        background: p.surface,
-        borderRadius: 6,
+        background: p.chrome,
+        borderRadius: 8,
         border: `1px solid ${p.line}`,
       }}
       role="img"
@@ -132,8 +130,8 @@ const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ 
         y1={ySpoof}
         x2={pad.left + plotW}
         y2={ySpoof}
-        stroke={p.lineStrong}
-        strokeOpacity="0.35"
+        stroke={p.spoofing}
+        strokeOpacity="0.45"
         strokeDasharray="3 3"
         strokeWidth="1"
       />
@@ -142,7 +140,7 @@ const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ 
       <text
         x={pad.left + 8}
         y={pad.top + plotH - 8}
-        fill={p.jammingInk}
+        fill={p.jamming}
         fontSize="10"
         fontWeight="500"
         fontFamily="IBM Plex Mono, monospace"
@@ -163,7 +161,7 @@ const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ 
         x={pad.left + plotW - 8}
         y={yLow - 6}
         textAnchor="end"
-        fill={p.fgSecondary}
+        fill={p.nominal}
         fontSize="10"
         fontFamily="IBM Plex Mono, monospace"
       >
@@ -275,7 +273,7 @@ const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ 
           x={xPos(v)}
           y={H - 13}
           textAnchor="middle"
-          fill={v === -3.5 ? p.jammingInk : p.fgMuted}
+          fill={v === -3.5 ? p.accent : p.fgMuted}
           fontSize="9"
           fontFamily="IBM Plex Mono, monospace"
         >
@@ -297,8 +295,8 @@ const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ 
   );
 };
 
-const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ node, theme }) => {
-  const p = getDataPalette(theme);
+const SignalTimelineChart: React.FC<{ node: SensorNode }> = ({ node }) => {
+  const p = DATA_PALETTE;
   const points: NodeHistoryPoint[] =
     node.history && node.history.length >= 2
       ? node.history
@@ -368,8 +366,8 @@ const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({
         width: '100%',
         height: 'auto',
         display: 'block',
-        background: p.surface,
-        borderRadius: 6,
+        background: p.chrome,
+        borderRadius: 8,
         border: `1px solid ${p.line}`,
       }}
       role="img"
@@ -402,7 +400,7 @@ const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({
           x={W - pad.right + 6}
           y={yAgc(v) + 3}
           textAnchor="start"
-          fill={p.jammingInk}
+          fill={p.accent}
           fontSize="9"
           fontFamily="IBM Plex Mono, monospace"
         >
@@ -422,15 +420,15 @@ const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({
         strokeWidth="1"
       />
 
-      {/* C/N0 trace (primary ink) */}
+      {/* C/N0 trace */}
       <path d={cn0Path} fill="none" stroke={p.fg} strokeWidth="1.75" strokeLinejoin="round" />
 
-      {/* AGC delta trace (signal vermilion) */}
+      {/* AGC delta trace */}
       {hasAgc && (
         <path
           d={agcPath}
           fill="none"
-          stroke={p.jamming}
+          stroke={p.accent}
           strokeWidth="1.75"
           strokeLinejoin="round"
         />
@@ -442,7 +440,7 @@ const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({
         cy={yCn0(last.mean_cn0_dbhz)}
         r="3"
         fill={p.fg}
-        stroke={p.surface}
+        stroke={p.chrome}
         strokeWidth="1.2"
       />
       {last.agc_delta_db != null && Number.isFinite(last.agc_delta_db) && (
@@ -450,8 +448,8 @@ const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({
           cx={xAt(points.length - 1)}
           cy={yAgc(last.agc_delta_db)}
           r="3"
-          fill={p.jamming}
-          stroke={p.surface}
+          fill={p.accent}
+          stroke={p.chrome}
           strokeWidth="1.2"
         />
       )}
@@ -464,7 +462,7 @@ const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({
         x={W - pad.right}
         y={12}
         textAnchor="end"
-        fill={hasAgc ? p.jammingInk : p.fgMuted}
+        fill={hasAgc ? p.accent : p.fgMuted}
         fontSize="9.5"
         fontFamily="IBM Plex Mono, monospace"
       >
@@ -496,7 +494,6 @@ const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({
 };
 
 export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
-  theme,
   node,
   emitter,
   allNodes,
@@ -583,7 +580,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                 style={{
                   fontSize: 12,
                   color: 'var(--fg-secondary)',
-                  marginTop: 6,
+                  marginTop: 8,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
@@ -626,7 +623,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   style={{
                     color:
                       node.agc_delta_db != null && node.agc_delta_db <= -3.5
-                        ? 'var(--accent-ink)'
+                        ? 'var(--jamming)'
                         : 'var(--fg)',
                   }}
                 >
@@ -657,7 +654,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '10px 12px',
-                borderRadius: 6,
+                borderRadius: 8,
                 background: 'var(--bg)',
                 border: '1px solid var(--line)',
                 fontSize: 13,
@@ -686,7 +683,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   · {node.mean_cn0_dbhz.toFixed(1)} dB-Hz
                 </span>
               </div>
-              <Cn0AgcQuadrantPlot node={node} theme={theme} />
+              <Cn0AgcQuadrantPlot node={node} />
             </div>
 
             {/* Chart 2: Dual-Trace Signal Timeline */}
@@ -697,7 +694,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   {node.history?.length || 1} epochs
                 </span>
               </div>
-              <SignalTimelineChart node={node} theme={theme} />
+              <SignalTimelineChart node={node} />
             </div>
 
             {/* Per-Constellation C/N0 Bars */}
@@ -713,7 +710,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {Object.entries(node.constellations).map(([name, stat]) => {
                     const pct = Math.max(4, Math.min(100, (stat.mean_cn0 / 50) * 100));
                     const isLow = stat.mean_cn0 < 24;
@@ -732,15 +729,15 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                             {name}{' '}
                             <span style={{ color: 'var(--fg-muted)' }}>({stat.count} sv)</span>
                           </span>
-                          <span style={{ color: isLow ? 'var(--accent-ink)' : 'var(--fg-secondary)' }}>
+                          <span style={{ color: isLow ? 'var(--jamming)' : 'var(--fg-secondary)' }}>
                             {stat.mean_cn0.toFixed(1)} dB-Hz
                           </span>
                         </div>
                         <div
                           style={{
                             height: 6,
-                            background: 'var(--surface-2)',
-                            borderRadius: 3,
+                            background: 'var(--raised)',
+                            borderRadius: 4,
                             overflow: 'hidden',
                           }}
                         >
@@ -748,7 +745,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                             style={{
                               width: `${pct}%`,
                               height: '100%',
-                              background: isLow ? 'var(--accent)' : 'var(--fg-secondary)',
+                              background: isLow ? 'var(--jamming)' : 'var(--fg-secondary)',
                             }}
                           />
                         </div>
@@ -803,7 +800,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   <span className="blind-flag">Missed by ADS-B</span>
                 )}
               </div>
-              <div className="mono" style={{ fontSize: 12, color: 'var(--fg-secondary)', marginTop: 6 }}>
+              <div className="mono" style={{ fontSize: 12, color: 'var(--fg-secondary)', marginTop: 8 }}>
                 {emitter.region_label} · Updated {formatUtcTime(emitter.last_updated)}
               </div>
             </div>
@@ -864,7 +861,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   <span
                     className="emitter-kv-val"
                     style={{
-                      color: emitter.aircraft_visible ? 'var(--nominal)' : 'var(--accent-ink)',
+                      color: emitter.aircraft_visible ? 'var(--nominal)' : 'var(--accent)',
                     }}
                   >
                     {emitter.aircraft_visible ? 'High-altitude visible' : 'Missed by ADS-B'}
@@ -883,7 +880,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   {emitter.node_ids.map((nid) => {
                     const matched = allNodes.find((n) => n.device_id === nid);
                     const dotColor = matched
-                      ? getClassificationColor(matched.classification, theme)
+                      ? getClassificationColor(matched.classification)
                       : 'var(--fg-muted)';
                     return (
                       <button
@@ -956,7 +953,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   Loading Cursor-on-Target payload...
                 </div>
               ) : cotError ? (
-                <div className="mono" style={{ fontSize: 12, color: 'var(--accent-ink)' }}>
+                <div className="mono" style={{ fontSize: 12, color: 'var(--jamming)' }}>
                   {cotError}
                 </div>
               ) : (

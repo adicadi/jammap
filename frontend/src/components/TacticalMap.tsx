@@ -13,6 +13,7 @@ import type {
 } from '../types';
 import {
   CLASSIFICATION_LABEL,
+  DATA_PALETTE,
   SCENARIOS,
   THREAT_LABEL,
   formatCoord,
@@ -21,10 +22,8 @@ import {
   formatPercent,
   formatSigned,
   getClassificationColor,
-  getDataPalette,
   getThreatColor,
   isHardwareNode,
-  type ThemeMode,
 } from '../utils/tactical';
 
 export interface FlyToRequest {
@@ -35,7 +34,6 @@ export interface FlyToRequest {
 }
 
 interface TacticalMapProps {
-  theme: ThemeMode;
   scenario: ScenarioName;
   nodes: SensorNode[];
   emitters: Emitter[];
@@ -66,7 +64,6 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
 }
 
 export const TacticalMap: React.FC<TacticalMapProps> = ({
-  theme,
   scenario,
   nodes,
   emitters,
@@ -129,7 +126,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     const chartTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
-      className: theme === 'night' ? 'map-tiles-night' : 'map-tiles-day',
+      className: 'map-tiles-dark',
     });
 
     const satTiles = L.tileLayer(
@@ -189,17 +186,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update OSM tile filter class cleanly when Day/Night theme changes
-  useEffect(() => {
-    const chartLayer = chartTileRef.current;
-    if (!chartLayer) return;
-    const container = chartLayer.getContainer();
-    if (!container) return;
-    container.classList.remove('map-tiles-day', 'map-tiles-night');
-    container.classList.add(theme === 'night' ? 'map-tiles-night' : 'map-tiles-day');
-  }, [theme, basemap]);
-
-  // Switch basemap between Chart (OSM) and Satellite (Esri)
+  // Switch basemap between dark monochrome OSM Chart and muted Satellite (Esri)
   useEffect(() => {
     const map = mapRef.current;
     const chart = chartTileRef.current;
@@ -241,7 +228,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     group.clearLayers();
     if (!layers.aircraft && !adsbOnly) return;
 
-    const palette = getDataPalette(theme);
+    const palette = DATA_PALETTE;
 
     aircraftLayer.forEach((zone) => {
       const circle = L.circle([zone.lat, zone.lon], {
@@ -272,12 +259,12 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       const labelIcon = L.divIcon({
         className: '',
-        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-family:var(--font-mono);font-size:10px;color:var(--fg-secondary);background:var(--surface);border:1px dashed var(--line-strong);padding:2px 6px;border-radius:4px;">Aircraft ADS-B (&gt;10,000 ft, 6h lag)</div>`,
+        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-family:var(--font-mono);font-size:10px;color:var(--fg-secondary);background:var(--chrome);border:1px dashed var(--line-strong);padding:2px 6px;border-radius:4px;">Aircraft ADS-B (&gt;10,000 ft, 6h lag)</div>`,
         iconSize: [0, 0],
       });
       L.marker([zone.lat, zone.lon], { icon: labelIcon, interactive: false }).addTo(group);
     });
-  }, [aircraftLayer, layers.aircraft, adsbOnly, theme]);
+  }, [aircraftLayer, layers.aircraft, adsbOnly]);
 
   // Render Triangulation Bearing Vectors for selected emitter
   useEffect(() => {
@@ -289,8 +276,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     const em = emitters.find((e) => e.id === selected.id);
     if (!em) return;
 
-    const palette = getDataPalette(theme);
-    const color = getThreatColor(em.threat_type, theme);
+    const palette = DATA_PALETTE;
+    const color = getThreatColor(em.threat_type);
 
     em.node_ids.forEach((nodeId) => {
       const node = nodes.find((n) => n.device_id === nodeId);
@@ -304,7 +291,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         {
           color,
           weight: 1.35,
-          opacity: 0.78,
+          opacity: 0.8,
           dashArray: '4 4',
         },
       );
@@ -319,7 +306,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       );
       line.addTo(group);
     });
-  }, [emitters, nodes, selected, layers.emitters, adsbOnly, theme]);
+  }, [emitters, nodes, selected, layers.emitters, adsbOnly]);
 
   // Render Triangulated Emitters + CEP + Affected Radius
   useEffect(() => {
@@ -328,10 +315,10 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     group.clearLayers();
     if (adsbOnly || !layers.emitters) return;
 
-    const palette = getDataPalette(theme);
+    const palette = DATA_PALETTE;
 
     emitters.forEach((em) => {
-      const color = getThreatColor(em.threat_type, theme);
+      const color = getThreatColor(em.threat_type);
       const isSelected = selected?.kind === 'emitter' && selected.id === em.id;
 
       // Dashed affected area
@@ -340,7 +327,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         color,
         weight: isSelected ? 1.5 : 1,
         dashArray: '4 5',
-        opacity: isSelected ? 0.78 : 0.48,
+        opacity: isSelected ? 0.8 : 0.5,
         fillColor: color,
         fillOpacity: isSelected ? 0.1 : 0.05,
         interactive: false,
@@ -350,9 +337,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       // Solid CEP circle
       const cep = L.circle([em.estimated_lat, em.estimated_lon], {
         radius: Math.max(em.cep_radius_m, 120),
-        color: isSelected ? palette.fg : color,
+        color: isSelected ? palette.accent : color,
         weight: isSelected ? 2 : 1.5,
-        opacity: 0.9,
+        opacity: 0.92,
         fillColor: color,
         fillOpacity: 0.14,
       });
@@ -368,7 +355,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       // Crisp double-ring target reticle (no glow, no pulse)
       const blindTag = !em.aircraft_visible
-        ? `<span style="color:${palette.jammingInk};margin-left:6px;">Missed by ADS-B</span>`
+        ? `<span style="color:${palette.accent};margin-left:6px;">Missed by ADS-B</span>`
         : '';
       const icon = L.divIcon({
         className: '',
@@ -376,7 +363,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         iconAnchor: [16, 16],
         html: `
           <div class="emitter-reticle-wrap" style="color:${color};">
-            <div class="emitter-reticle-outer" style="${isSelected ? `border-width:2px;border-color:${palette.fg};` : ''}">
+            <div class="emitter-reticle-outer" style="${isSelected ? `border-width:2px;border-color:${palette.accent};` : ''}">
               <div class="emitter-reticle-inner">
                 <div class="emitter-reticle-core"></div>
               </div>
@@ -396,7 +383,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           `<div style="color:${palette.fgSecondary};margin-top:2px;">${em.region_label}</div>` +
           `<div class="mono" style="font-size:11px;margin-top:4px;">CEP ±${formatDistance(em.cep_radius_m)} · ERP ${Math.round(em.estimated_erp_w)} W · ${em.corroborating_nodes} nodes</div>` +
           (!em.aircraft_visible
-            ? `<div style="color:${palette.jammingInk};font-size:11px;margin-top:2px;">Missed by aircraft ADS-B</div>`
+            ? `<div style="color:${palette.accent};font-size:11px;margin-top:2px;">Missed by aircraft ADS-B</div>`
             : ''),
         {
           className: 'chart-tooltip',
@@ -416,7 +403,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       marker.addTo(group);
     });
-  }, [emitters, layers.emitters, adsbOnly, selected, onSelectEmitter, theme]);
+  }, [emitters, layers.emitters, adsbOnly, selected, onSelectEmitter]);
 
   // Render Sensor Nodes
   useEffect(() => {
@@ -425,7 +412,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     group.clearLayers();
     if (adsbOnly || !layers.nodes) return;
 
-    const palette = getDataPalette(theme);
+    const palette = DATA_PALETTE;
     const activeEmitterNodeIds = new Set(
       selected?.kind === 'emitter'
         ? emitters.find((e) => e.id === selected.id)?.node_ids ?? []
@@ -434,7 +421,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     const visibleNodes = realOnly ? nodes.filter((n) => isHardwareNode(n)) : nodes;
 
     visibleNodes.forEach((node) => {
-      const color = getClassificationColor(node.classification, theme);
+      const color = getClassificationColor(node.classification);
       const isHw = isHardwareNode(node);
       const isSelected = selected?.kind === 'node' && selected.id === node.device_id;
       const isCorroborating = activeEmitterNodeIds.has(node.device_id);
@@ -457,7 +444,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           iconAnchor: [10, 10],
           html: `
             <div class="hw-node-marker">
-              <div class="hw-node-ring" style="${isSelected ? `border-width:2px;border-color:${palette.jamming};` : ''}">
+              <div class="hw-node-ring" style="${isSelected ? `border-width:2px;border-color:${palette.accent};` : ''}">
                 <div class="hw-node-dot" style="background:${color};"></div>
               </div>
             </div>
@@ -484,7 +471,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       } else {
         const marker = L.circleMarker([node.lat, node.lon], {
           radius: isSelected ? 7.5 : isCorroborating ? 6.5 : node.classification === 'normal' ? 4.5 : 5.5,
-          color: isSelected || isCorroborating ? palette.fg : palette.surface,
+          color: isSelected ? palette.accent : isCorroborating ? palette.fg : palette.chrome,
           weight: isSelected ? 2 : isCorroborating ? 1.8 : 1.25,
           fillColor: color,
           fillOpacity: node.classification === 'normal' ? 0.85 : 0.96,
@@ -505,17 +492,17 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         marker.addTo(group);
       }
     });
-  }, [nodes, emitters, layers.nodes, realOnly, adsbOnly, selected, onSelectNode, theme]);
+  }, [nodes, emitters, layers.nodes, realOnly, adsbOnly, selected, onSelectNode]);
 
   const realHardwareCount = nodes.filter((n) => isHardwareNode(n)).length;
   const hiddenByAdsbCount = emitters.filter((e) => !e.aircraft_visible).length;
-  const palette = getDataPalette(theme);
+  const palette = DATA_PALETTE;
 
   return (
     <div className={`map-stage ${injectMode ? 'inject-crosshair' : ''}`}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 
-      {/* Top-Left Coordinate Readout, ADS-B Blink Comparator & Placement Banner */}
+      {/* Top-Left Coordinate Readout, ADS-B Comparator & Placement Banner */}
       <div className="map-hud-topleft">
         <div className="coord-readout">
           <span style={{ color: 'var(--fg)', fontWeight: 500 }}>
@@ -574,14 +561,14 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         {injectMode && (
           <div className="inject-banner">
             <Crosshair size={16} strokeWidth={1.5} />
-            <span>Click chart to place {injectMode} wave</span>
+            <span>Click map to place {injectMode} wave</span>
             <button
               type="button"
               className="btn btn-sm"
-              style={{ height: 26, padding: '0 8px' }}
+              style={{ height: 28, padding: '0 8px' }}
               onClick={onCancelInject}
             >
-              <X size={14} strokeWidth={1.5} />
+              <X size={16} strokeWidth={1.5} />
               <span className="keycap">Esc</span>
             </button>
           </div>
@@ -645,7 +632,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               />
               <span>Emitters and CEP</span>
             </span>
-            <span className="mono" style={{ fontSize: 12, color: 'var(--accent-ink)' }}>
+            <span className="mono" style={{ fontSize: 12, color: 'var(--accent)' }}>
               {emitters.length}
             </span>
           </label>
@@ -709,7 +696,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           <span
             className="legend-dot"
             style={{
-              background: 'var(--surface)',
+              background: 'var(--chrome)',
               border: '1.5px solid var(--fg)',
               width: 10,
               height: 10,
@@ -739,10 +726,6 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         <span className="kbd-legend-item">
           <span className="keycap">B</span>
           <span>ADS-B flip</span>
-        </span>
-        <span className="kbd-legend-item">
-          <span className="keycap">D</span>
-          <span>Day/Night</span>
         </span>
         <span className="kbd-legend-item">
           <span className="keycap">R</span>

@@ -50,8 +50,8 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
       width: 224,
       margin: 2,
       color: {
-        dark: '#121417',
-        light: '#f4f4f0',
+        dark: '#141415',
+        light: '#ededed',
       },
     })
       .then((url) => {
@@ -128,9 +128,9 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
               display: 'flex',
               justifyContent: 'center',
               padding: 16,
-              background: '#f4f4f0',
+              background: '#ededed',
               border: '1px solid var(--line)',
-              borderRadius: 6,
+              borderRadius: 8,
             }}
           >
             {qrDataUrl ? (
@@ -150,7 +150,7 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#697079',
+                  color: '#85858b',
                   fontSize: 12,
                 }}
               >
@@ -217,7 +217,7 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
                 style={{
                   marginTop: 8,
                   fontSize: 12,
-                  color: 'var(--spoofing)',
+                  color: 'var(--accent)',
                   lineHeight: 1.45,
                 }}
               >
@@ -236,7 +236,7 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
               gap: 8,
               background: 'var(--bg)',
               border: '1px solid var(--line)',
-              borderRadius: 6,
+              borderRadius: 8,
               padding: '8px 12px',
             }}
           >

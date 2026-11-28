@@ -3,7 +3,7 @@
   "short_name": "Jammap",
   "start_url": "/sensor",
   "display": "standalone",
-  "background_color": "#ecece7",
-  "theme_color": "#ecece7",
+  "background_color": "#141415",
+  "theme_color": "#0f0f10",
   "description": "Crowdsourced terrestrial GNSS interference sensor with offline store-and-forward sync"
 }

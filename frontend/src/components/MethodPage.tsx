@@ -1,19 +1,46 @@
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { getDataPalette, type ThemeMode } from '../utils/tactical';
+import { DATA_PALETTE } from '../utils/tactical';
 import type { AppRoute } from './SiteHeader';
 
 interface MethodPageProps {
-  theme: ThemeMode;
   onNavigate: (route: AppRoute) => void;
 }
 
-const RadioHorizonSvg: React.FC<{ theme: ThemeMode }> = ({ theme }) => {
-  const p = getDataPalette(theme);
+const PIPELINE_STEPS = [
+  {
+    num: '01',
+    title: 'Read raw GnssMeasurements',
+    body: 'Android 7+ chipsets expose carrier-to-noise density (C/N0), automatic gain control level (AGC), receiver clock bias, and per-constellation tracking counts across GPS, Galileo, GLONASS, and BeiDou.',
+  },
+  {
+    num: '02',
+    title: 'Separate RF interference from urban clutter',
+    body: 'Each node compares live AGC against its own clear-sky baseline. When C/N0 drops below 26 dB-Hz while AGC remains near 0 dB, the epoch is marked urban multipath (tunnels, garages, street canyons) and excluded from threat alerts.',
+  },
+  {
+    num: '03',
+    title: 'Classify jamming versus spoofing',
+    body: 'AGC compression at or below −3.5 dB combined with multi-constellation C/N0 collapse scores as barrage jamming. Elevated uniform C/N0 paired with clock-bias jumps of 500 ns or more, IMU velocity disagreement, or GPS/Galileo divergence scores as spoofing.',
+  },
+  {
+    num: '04',
+    title: 'Cluster spatially corroborating nodes',
+    body: 'Active threat reports within an operational radius are grouped by threat class. Multi-node corroboration raises confidence and suppresses isolated receiver glitches.',
+  },
+  {
+    num: '05',
+    title: 'Estimate centroid, ERP, and Haversine CEP',
+    body: 'Emitter coordinates are weighted by each node’s RF severity score. Circular error probable (CEP) and effective radiated power (ERP) are derived from spatial spread and path-loss attenuation across the corroborating cluster.',
+  },
+];
+
+const RadioHorizonSvg: React.FC = () => {
+  const p = DATA_PALETTE;
   return (
-    <div className="instrument-plate" style={{ marginTop: 24 }}>
+    <div className="instrument-plate">
       <svg
-        viewBox="0 0 640 220"
+        viewBox="0 0 640 224"
         className="instrument-plate-svg"
         role="img"
         aria-label="Radio horizon cross-section showing why aircraft at 10,000 feet miss low-power ground jammers"
@@ -24,9 +51,9 @@ const RadioHorizonSvg: React.FC<{ theme: ThemeMode }> = ({ theme }) => {
 
         {/* Subtle Earth curvature / terrain relief */}
         <path
-          d="M 24 176 Q 220 156 380 166 T 616 184 L 616 204 L 24 204 Z"
+          d="M 24 176 Q 220 156 380 166 T 616 184 L 616 206 L 24 206 Z"
           fill={p.fg}
-          fillOpacity="0.06"
+          fillOpacity="0.05"
           stroke={p.lineStrong}
           strokeWidth="1"
         />
@@ -34,20 +61,29 @@ const RadioHorizonSvg: React.FC<{ theme: ThemeMode }> = ({ theme }) => {
         {/* Terrain ridge blocking grazing path */}
         <path
           d="M 218 164 L 254 140 L 292 162"
-          fill={p.bg}
+          fill={p.chrome}
           stroke={p.lineStrong}
           strokeWidth="1.2"
         />
 
         {/* Ground emitter */}
         <circle cx="132" cy="164" r="4" fill={p.jamming} />
-        <circle cx="132" cy="164" r="14" fill="none" stroke={p.jamming} strokeWidth="1" />
-        <circle cx="132" cy="164" r="44" fill={p.jamming} fillOpacity="0.08" stroke={p.jamming} strokeDasharray="3 3" strokeWidth="1" />
+        <circle cx="132" cy="164" r="14" fill="none" stroke={p.jamming} strokeWidth="1.2" />
+        <circle
+          cx="132"
+          cy="164"
+          r="44"
+          fill={p.jamming}
+          fillOpacity="0.08"
+          stroke={p.jamming}
+          strokeDasharray="3 3"
+          strokeWidth="1"
+        />
 
         {/* Ground sensor nodes inside footprint */}
-        <circle cx="96" cy="168" r="3" fill={p.fg} />
-        <circle cx="164" cy="164" r="3" fill={p.fg} />
-        <circle cx="192" cy="165" r="3" fill={p.fg} />
+        <circle cx="96" cy="168" r="3.2" fill={p.accent} />
+        <circle cx="164" cy="164" r="3.2" fill={p.accent} />
+        <circle cx="192" cy="165" r="3.2" fill={p.accent} />
 
         {/* Grazing ray from emitter to high-altitude aircraft blocked/attenuated */}
         <line
@@ -68,20 +104,20 @@ const RadioHorizonSvg: React.FC<{ theme: ThemeMode }> = ({ theme }) => {
         </g>
 
         {/* Labels */}
-        <text x="32" y="38" fill={p.fgMuted} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+        <text x="32" y="36" fill={p.fgMuted} fontSize="10" fontFamily="IBM Plex Mono, monospace">
           Aircraft ADS-B layer (&gt;10,000 ft · 6h NIC aggregation)
         </text>
         <text x="512" y="51" fill={p.fgSecondary} fontSize="10" fontFamily="IBM Plex Mono, monospace">
           Missed at altitude
         </text>
-        <text x="254" y="132" textAnchor="middle" fill={p.fgMuted} fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
+        <text x="254" y="131" textAnchor="middle" fill={p.fgMuted} fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
           Terrain / low ERP horizon
         </text>
-        <text x="132" y="196" textAnchor="middle" fill={p.jammingInk} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+        <text x="132" y="196" textAnchor="middle" fill={p.jamming} fontSize="10" fontFamily="IBM Plex Mono, monospace">
           Ground emitter (5–50 W)
         </text>
-        <text x="480" y="196" textAnchor="middle" fill={p.fgMuted} fontSize="10" fontFamily="IBM Plex Mono, monospace">
-          Ground nodes detect immediately at sea/road level
+        <text x="456" y="196" textAnchor="middle" fill={p.accent} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          Ground nodes detect immediately at sea and road level
         </text>
       </svg>
       <div className="instrument-plate-cap">
@@ -92,7 +128,7 @@ const RadioHorizonSvg: React.FC<{ theme: ThemeMode }> = ({ theme }) => {
   );
 };
 
-export const MethodPage: React.FC<MethodPageProps> = ({ theme, onNavigate }) => {
+export const MethodPage: React.FC<MethodPageProps> = ({ onNavigate }) => {
   const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, target: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -101,134 +137,117 @@ export const MethodPage: React.FC<MethodPageProps> = ({ theme, onNavigate }) => 
 
   return (
     <main className="page-shell">
-      <section className="method-hero">
+      <section className="method-header-band">
         <div className="container">
-          <h1 className="display method-title">Method and RF physics</h1>
-          <p className="method-lede">
-            How Jammap classifies interference from Android receiver telemetry, localizes emitters
-            without dedicated EW hardware, and bounds what crowdsourced geometry can and cannot
-            claim.
-          </p>
+          <div className="method-header-grid">
+            <div>
+              <h1 className="method-title">Method and RF physics</h1>
+              <p className="method-lede">
+                How Jammap classifies interference from Android receiver telemetry, localizes
+                emitters without dedicated EW hardware, and bounds what crowdsourced geometry can
+                and cannot claim.
+              </p>
+            </div>
+            <div className="method-meta-box">
+              <div className="method-meta-row">
+                <span>GNSS bands</span>
+                <span className="mono">L1 / E1 / G1 / B1</span>
+              </div>
+              <div className="method-meta-row">
+                <span>Jamming gate</span>
+                <span className="mono">AGC Δ ≤ −3.5 dB · C/N0 &lt; 26 dB-Hz</span>
+              </div>
+              <div className="method-meta-row">
+                <span>Spoofing gate</span>
+                <span className="mono">Clock jump ≥ 500 ns · IMU split</span>
+              </div>
+              <div className="method-meta-row">
+                <span>Tactical export</span>
+                <span className="mono">MIL-STD-2525 CoT · RFC-7946</span>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <div className="container">
-        {/* Block 1: 5-step pipeline */}
-        <section className="method-block">
-          <div>
-            <h2 className="method-block-title">How an emitter is localized</h2>
-            <p className="method-block-note">
-              Five steps from raw GNSS receiver output to a geolocated Cursor-on-Target report.
-            </p>
+      <div className="container method-content">
+        {/* Card 1: 5-step pipeline */}
+        <section className="spec-card">
+          <div className="spec-card-head">
+            <div>
+              <h2 className="spec-card-title">How an emitter is localized</h2>
+              <p className="spec-card-sub">
+                Five stages from raw Android GNSS measurements to a geolocated Cursor-on-Target
+                report.
+              </p>
+            </div>
+            <span className="mono spec-card-meta">5-stage pipeline</span>
           </div>
 
-          <ol className="step-list">
-            <li className="step-item">
-              <span className="step-num">01</span>
-              <div>
-                <h3 className="step-heading">Read raw GnssMeasurements</h3>
-                <p className="step-body">
-                  Android 7+ chipsets expose carrier-to-noise density (C/N0), automatic gain
-                  control level (AGC), receiver clock bias, and per-constellation tracking counts
-                  across GPS, Galileo, GLONASS, and BeiDou.
-                </p>
-              </div>
-            </li>
-
-            <li className="step-item">
-              <span className="step-num">02</span>
-              <div>
-                <h3 className="step-heading">Separate RF interference from urban clutter</h3>
-                <p className="step-body">
-                  Each node compares live AGC against its own clear-sky baseline. When C/N0 drops
-                  below 26 dB-Hz while AGC remains near 0 dB, the epoch is marked urban multipath
-                  (tunnels, garages, street canyons) and excluded from threat alerts.
-                </p>
-              </div>
-            </li>
-
-            <li className="step-item">
-              <span className="step-num">03</span>
-              <div>
-                <h3 className="step-heading">Classify jamming versus spoofing</h3>
-                <p className="step-body">
-                  AGC compression at or below −3.5 dB combined with multi-constellation C/N0
-                  collapse scores as barrage jamming. Elevated uniform C/N0 paired with clock-bias
-                  jumps of 500 ns or more, IMU velocity disagreement, or GPS/Galileo divergence
-                  scores as spoofing.
-                </p>
-              </div>
-            </li>
-
-            <li className="step-item">
-              <span className="step-num">04</span>
-              <div>
-                <h3 className="step-heading">Cluster spatially corroborating nodes</h3>
-                <p className="step-body">
-                  Active threat reports within an operational radius are grouped by threat class.
-                  Multi-node corroboration raises confidence and suppresses isolated receiver
-                  glitches.
-                </p>
-              </div>
-            </li>
-
-            <li className="step-item">
-              <span className="step-num">05</span>
-              <div>
-                <h3 className="step-heading">Estimate centroid, ERP, and Haversine CEP</h3>
-                <p className="step-body">
-                  Emitter coordinates are weighted by each node&apos;s RF severity score. Circular
-                  error probable (CEP) and effective radiated power (ERP) are derived from spatial
-                  spread and path-loss attenuation across the corroborating cluster.
-                </p>
-              </div>
-            </li>
+          <ol className="pipeline-grid">
+            {PIPELINE_STEPS.map((step) => (
+              <li key={step.num} className="pipeline-step-card">
+                <span className="pipeline-step-num mono">{step.num}</span>
+                <h3 className="pipeline-step-title">{step.title}</h3>
+                <p className="pipeline-step-body">{step.body}</p>
+              </li>
+            ))}
           </ol>
         </section>
 
-        {/* Block 2: Aircraft blind spot */}
-        <section className="method-block">
-          <div>
-            <h2 className="method-block-title">Why aircraft maps miss ground jammers</h2>
-            <p className="method-block-note">
-              High-altitude ADS-B maps see wide strategic emitters well, but leave a persistent
-              surface blind spot.
-            </p>
+        {/* Card 2: Aircraft blind spot */}
+        <section className="spec-card">
+          <div className="spec-card-head">
+            <div>
+              <h2 className="spec-card-title">Why aircraft maps miss ground jammers</h2>
+              <p className="spec-card-sub">
+                High-altitude ADS-B maps see wide strategic emitters well, but leave a persistent
+                surface blind spot.
+              </p>
+            </div>
+            <span className="mono spec-card-meta">Radio horizon geometry</span>
           </div>
 
-          <div>
-            <p className="step-body" style={{ fontSize: 15 }}>
-              Public interference maps such as GPSJam rely on commercial aircraft broadcasting
-              ADS-B Navigation Integrity Category (NIC) degradation above 10,000 feet, aggregated
-              over 6-hour windows. Because free-space path loss scales with distance squared and
-              directional or coastal jammers often radiate along low elevation angles, a 5 to 50 W
-              tactical transmitter can deny maritime vessels, ferries, and ground logistics while
-              remaining below the noise floor of overflying airliners.
-            </p>
-            <p className="step-body" style={{ fontSize: 15, marginTop: 12 }}>
-              Jammap places the sensor layer at sea and road level, updating within seconds of live
-              ingestion or upon burst sync from comms-denied patrol nodes.
-            </p>
-            <RadioHorizonSvg theme={theme} />
+          <div className="method-horizon-body">
+            <div className="method-horizon-copy">
+              <p>
+                Public interference maps such as GPSJam rely on commercial aircraft broadcasting
+                ADS-B Navigation Integrity Category (NIC) degradation above 10,000 feet, aggregated
+                over 6-hour windows. Because free-space path loss scales with distance squared and
+                directional or coastal jammers often radiate along low elevation angles, a 5 to 50 W
+                tactical transmitter can deny maritime vessels, ferries, and ground logistics while
+                remaining below the noise floor of overflying airliners.
+              </p>
+              <p>
+                Jammap places the sensor layer at sea and road level, updating within seconds of
+                live ingestion or upon burst sync from comms-denied patrol nodes.
+              </p>
+            </div>
+            <RadioHorizonSvg />
           </div>
         </section>
 
-        {/* Block 3: Limits worth knowing */}
-        <section className="method-block">
-          <div>
-            <h2 className="method-block-title">Limits worth knowing</h2>
-            <p className="method-block-note">
-              Operational and hardware constraints accounted for in the architecture.
-            </p>
+        {/* Card 3: Limits worth knowing + Android hardware collector note */}
+        <section className="spec-card">
+          <div className="spec-card-head">
+            <div>
+              <h2 className="spec-card-title">Hardware constraints and limits worth knowing</h2>
+              <p className="spec-card-sub">
+                Operational, platform, and geometric constraints accounted for in the Jammap
+                architecture.
+              </p>
+            </div>
+            <span className="mono spec-card-meta">Honest bounds</span>
           </div>
 
           <div className="limits-grid">
             <div className="limit-card">
-              <h3 className="limit-title">iOS does not expose raw AGC</h3>
+              <h3 className="limit-title">Android raw AGC vs. iOS CoreLocation</h3>
               <p className="limit-body">
-                Apple CoreLocation restricts raw GNSS measurements and front-end AGC access. Browser
-                and iOS PWA clients fall back to position, IMU velocity, and GNSSLogger CSV upload
-                rather than live AGC compression.
+                Full front-end AGC compression requires an Android 7+ native collector APK or raw
+                Google Play <code className="mono">GNSSLogger</code> CSV upload. Apple CoreLocation
+                and mobile browsers do not expose raw AGC, so browser and iOS PWA clients fall back
+                to position, IMU velocity, and uploaded GNSSLogger traces.
               </p>
             </div>
 
@@ -261,16 +280,20 @@ export const MethodPage: React.FC<MethodPageProps> = ({ theme, onNavigate }) => 
           </div>
         </section>
 
-        {/* Block 4: Standards and exports */}
-        <section className="method-block" style={{ borderBottom: 'none' }}>
-          <div>
-            <h2 className="method-block-title">Standards and exports</h2>
-            <p className="method-block-note">
-              Direct machine-readable feeds served by the live backend.
-            </p>
+        {/* Card 4: Standards and exports */}
+        <section className="spec-card">
+          <div className="spec-card-head">
+            <div>
+              <h2 className="spec-card-title">Standards and machine-readable exports</h2>
+              <p className="spec-card-sub">
+                Direct live feeds served by the Jammap backend for tactical situational awareness
+                and GIS ingestion.
+              </p>
+            </div>
+            <span className="mono spec-card-meta">Live endpoints</span>
           </div>
 
-          <div>
+          <div className="spec-table-wrap">
             <table className="standards-table">
               <tbody>
                 <tr>
@@ -353,6 +376,35 @@ export const MethodPage: React.FC<MethodPageProps> = ({ theme, onNavigate }) => 
           </div>
         </section>
       </div>
+
+      {/* Quiet 1-Row Instrument Footer */}
+      <footer className="instrument-footer">
+        <div className="container instrument-footer-inner">
+          <span className="instrument-footer-id">
+            Jammap · European Defense Tech Hackathon Berlin 2026
+          </span>
+          <nav className="instrument-footer-links" aria-label="Footer">
+            <a href="/live" onClick={(e) => handleLink(e, '/live')}>
+              Live map
+            </a>
+            <a href="/method" onClick={(e) => handleLink(e, '/method')}>
+              Method
+            </a>
+            <a href="/sensor" onClick={(e) => handleLink(e, '/sensor')}>
+              Field sensor
+            </a>
+            <a href="/api/cot" target="_blank" rel="noreferrer">
+              ATAK CoT
+            </a>
+            <a href="/api/geojson" target="_blank" rel="noreferrer">
+              GeoJSON
+            </a>
+            <a href="/docs" target="_blank" rel="noreferrer">
+              API docs
+            </a>
+          </nav>
+        </div>
+      </footer>
     </main>
   );
 };

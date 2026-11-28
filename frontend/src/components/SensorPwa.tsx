@@ -420,10 +420,8 @@ export const SensorPwa: React.FC = () => {
       <div className="pwa-container">
         {/* Heading */}
         <section style={{ padding: '4px 0 8px' }}>
-          <h1 className="display" style={{ margin: 0, fontSize: 32, lineHeight: 1.08 }}>
-            Field sensor
-          </h1>
-          <p style={{ margin: '8px 0 0', fontSize: 14, color: 'var(--fg-secondary)' }}>
+          <h1 className="pwa-title">Field sensor</h1>
+          <p className="pwa-subtitle">
             Stream live device coordinates and RF profiles or buffer offline for burst sync.
           </p>
         </section>
@@ -521,7 +519,7 @@ export const SensorPwa: React.FC = () => {
                   display: 'block',
                   fontSize: 12,
                   color: 'var(--fg-muted)',
-                  marginBottom: 6,
+                  marginBottom: 8,
                 }}
               >
                 Device callsign
@@ -542,7 +540,7 @@ export const SensorPwa: React.FC = () => {
                   display: 'block',
                   fontSize: 12,
                   color: 'var(--fg-muted)',
-                  marginBottom: 6,
+                  marginBottom: 8,
                 }}
               >
                 Node class
@@ -695,7 +693,7 @@ export const SensorPwa: React.FC = () => {
                   gap: 8,
                   fontWeight: 500,
                   fontSize: 14,
-                  color: 'var(--accent-ink)',
+                  color: 'var(--jamming)',
                 }}
               >
                 <Radio size={16} strokeWidth={1.5} />
@@ -740,12 +738,12 @@ export const SensorPwa: React.FC = () => {
               padding: '12px 16px',
               borderColor:
                 statusBanner.tone === 'err'
-                  ? 'var(--accent)'
+                  ? 'var(--jamming)'
                   : statusBanner.tone === 'ok'
-                    ? 'var(--line-strong)'
-                    : 'var(--line)',
+                    ? 'var(--nominal)'
+                    : 'var(--accent)',
               fontSize: 13,
-              color: statusBanner.tone === 'err' ? 'var(--accent-ink)' : 'var(--fg)',
+              color: statusBanner.tone === 'err' ? 'var(--jamming)' : 'var(--fg)',
             }}
             role="status"
           >

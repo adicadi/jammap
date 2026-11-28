@@ -9,7 +9,7 @@ import {
   uploadGnssLogger,
 } from './api/client';
 import type { ConnectionMode, ScenarioName, TacticalState, ThreatType } from './types';
-import { SCENARIOS, type ThemeMode } from './utils/tactical';
+import { SCENARIOS } from './utils/tactical';
 import { SiteHeader, type AppRoute } from './components/SiteHeader';
 import { OverviewPage } from './components/OverviewPage';
 import { LiveWorkspace } from './components/LiveWorkspace';
@@ -49,17 +49,8 @@ function resolveRoute(): AppRoute {
   return '/';
 }
 
-function getInitialTheme(): ThemeMode {
-  try {
-    return localStorage.getItem('jammap_theme') === 'night' ? 'night' : 'day';
-  } catch {
-    return 'day';
-  }
-}
-
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(resolveRoute);
-  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [state, setState] = useState<TacticalState>(EMPTY_STATE);
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('connecting');
   const [qrOpen, setQrOpen] = useState(false);
@@ -77,24 +68,6 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4200);
   }, []);
-
-  // Sync theme to document root + localStorage + theme-color meta
-  useEffect(() => {
-    if (theme === 'night') {
-      document.documentElement.setAttribute('data-theme', 'night');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-    try {
-      localStorage.setItem('jammap_theme', theme);
-    } catch {
-      // ignore
-    }
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', theme === 'night' ? '#111316' : '#ecece7');
-    }
-  }, [theme]);
 
   // Listen to browser back/forward navigation
   useEffect(() => {
@@ -329,25 +302,18 @@ export default function App() {
     navigate('/live');
   }, [navigate]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'day' ? 'night' : 'day'));
-  }, []);
-
   return (
     <>
       <SiteHeader
         route={route}
-        theme={theme}
         connectionMode={connectionMode}
         onNavigate={navigate}
-        onToggleTheme={toggleTheme}
         onOpenQr={() => setQrOpen(true)}
       />
 
       {route === '/' && (
         <OverviewPage
           state={state}
-          theme={theme}
           onNavigate={navigate}
           onOpenSector={handleOpenSectorFromOverview}
           onOpenQr={() => setQrOpen(true)}
@@ -357,7 +323,6 @@ export default function App() {
 
       {route === '/live' && (
         <LiveWorkspace
-          theme={theme}
           state={state}
           switchingScenario={switchingScenario}
           uploadingCsv={uploadingCsv}
@@ -366,11 +331,10 @@ export default function App() {
           onInjectThreat={handleInjectThreat}
           onUploadCsv={handleUploadCsv}
           onLoadSampleCsv={handleLoadSampleCsv}
-          onToggleTheme={toggleTheme}
         />
       )}
 
-      {route === '/method' && <MethodPage theme={theme} onNavigate={navigate} />}
+      {route === '/method' && <MethodPage onNavigate={navigate} />}
 
       {route === '/sensor' && <SensorPwa />}
 

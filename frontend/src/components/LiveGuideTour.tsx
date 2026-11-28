@@ -39,13 +39,13 @@ const TOUR_STEPS: TourStep[] = [
     target: 'inject',
     title: 'Inject threat and reset',
     body: 'Legally test the real geolocation solver without transmitting RF. Drop a calibrated barrage jamming or spoofing wave anywhere on the map, watch CEP solve from scratch, and remove it anytime with Clear injected threats.',
-    tip: 'Press Esc at any time to cancel chart placement mode.',
+    tip: 'Press Esc at any time to cancel map placement mode.',
   },
   {
     target: 'csv',
     title: 'Real Android GNSSLogger CSV',
     body: 'Click Load Berlin Android log for an instant 15-epoch hardware trace (nominal, multipath, and jamming) with zero file setup—or upload any raw CSV recorded on Android with Google Play GNSSLogger.',
-    tip: 'The chart automatically flies to Berlin and opens the RF forensics timeline for the trace.',
+    tip: 'The map automatically flies to Berlin and opens the RF forensics timeline for the trace.',
   },
   {
     target: 'cot',
@@ -56,8 +56,8 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: 'connect',
     title: 'Pair a phone sensor (QR)',
-    body: 'Generates a scannable QR code opening the mobile /sensor PWA on any smartphone—streaming live GPS, IMU velocity, and offline Store-and-Forward burst queues straight onto this chart.',
-    tip: 'Use the Night button next to Connect phone to invert the entire console for dimly lit C2 rooms.',
+    body: 'Generates a scannable QR code opening the mobile /sensor PWA on any smartphone—streaming live GPS, IMU velocity, and offline Store-and-Forward burst queues straight onto this map.',
+    tip: 'Keyboard shortcuts: 1–3 switches sector, B flips ADS-B, R filters real phones only, and G reopens this guide.',
   },
 ];
 
@@ -205,7 +205,7 @@ export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) =
                 y={rect.top}
                 width={rect.width}
                 height={rect.height}
-                rx="6"
+                rx="8"
                 fill="#000000"
               />
             )}
@@ -214,7 +214,7 @@ export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) =
         <rect
           width="100%"
           height="100%"
-          fill="rgba(18, 20, 23, 0.56)"
+          fill="rgba(10, 10, 11, 0.72)"
           mask="url(#jammap-tour-cutout)"
         />
       </svg>

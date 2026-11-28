@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
 import { Menu, QrCode, X } from 'lucide-react';
 import type { ConnectionMode } from '../types';
-import type { ThemeMode } from '../utils/tactical';
 
 export type AppRoute = '/' | '/live' | '/method' | '/sensor';
 
 interface SiteHeaderProps {
   route: AppRoute;
-  theme: ThemeMode;
   connectionMode: ConnectionMode;
   onNavigate: (route: AppRoute) => void;
-  onToggleTheme: () => void;
   onOpenQr: () => void;
 }
 
@@ -23,10 +20,8 @@ const NAV_ITEMS: Array<{ path: AppRoute; label: string }> = [
 
 export const SiteHeader: React.FC<SiteHeaderProps> = ({
   route,
-  theme,
   connectionMode,
   onNavigate,
-  onToggleTheme,
   onOpenQr,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -58,12 +53,9 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             aria-label="Jammap overview"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1" />
-              <line x1="8" y1="0.5" x2="8" y2="4.5" stroke="currentColor" strokeWidth="1" />
-              <line x1="8" y1="11.5" x2="8" y2="15.5" stroke="currentColor" strokeWidth="1" />
-              <line x1="0.5" y1="8" x2="4.5" y2="8" stroke="currentColor" strokeWidth="1" />
-              <line x1="11.5" y1="8" x2="15.5" y2="8" stroke="currentColor" strokeWidth="1" />
-              <circle cx="8" cy="8" r="2" fill="var(--accent)" />
+              <rect x="2" y="9" width="3" height="5" rx="1" fill="#ededed" />
+              <rect x="6.5" y="3" width="3" height="11" rx="1" fill="#e09f3e" />
+              <rect x="11" y="6" width="3" height="8" rx="1" fill="#ededed" />
             </svg>
             <span className="brand-wordmark">Jammap</span>
           </a>
@@ -88,19 +80,6 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             <span className={`link-dot ${connectionMode}`} />
             <span>{statusText}</span>
           </div>
-
-          <button
-            type="button"
-            className="btn"
-            onClick={onToggleTheme}
-            aria-label={theme === 'day' ? 'Switch to Night watch theme' : 'Switch to Day chart theme'}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M8 2A6 6 0 0 1 8 14V2Z" fill="currentColor" />
-            </svg>
-            <span>{theme === 'day' ? 'Night' : 'Day'}</span>
-          </button>
 
           {route === '/live' ? (
             <button
