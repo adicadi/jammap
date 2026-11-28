@@ -184,6 +184,34 @@ async def get_state(
     return store.get_state()
 
 
+@app.get("/api/adsb")
+async def get_live_adsb(
+    scenario: Optional[ScenarioName] = Query(default=None),
+) -> Dict[str, Any]:
+    """Return live commercial aircraft ADS-B (NIC/NACp) snapshot for a sector."""
+    target = scenario or store.scenario
+    snap = store.adsb_cache.get_snapshot(target, blocking_if_missing=True)
+    if snap is None:
+        return {
+            "scenario": target,
+            "source": "fallback",
+            "updated_at": None,
+            "total_aircraft": 0,
+            "degraded_aircraft": 0,
+            "zones": [z.model_dump() for z in store.simulator.aircraft_layer],
+            "aircraft": [],
+        }
+    return {
+        "scenario": target,
+        "source": snap.source,
+        "updated_at": snap.updated_at,
+        "total_aircraft": snap.total_raw,
+        "degraded_aircraft": snap.degraded_total,
+        "zones": [z.model_dump() for z in snap.zones],
+        "aircraft": [a.model_dump() for a in snap.aircraft],
+    }
+
+
 @app.post("/api/telemetry", response_model=TelemetryRecord)
 async def post_telemetry(payload: TelemetryIn) -> TelemetryRecord:
     record = store.ingest_telemetry(payload, is_real_hardware=True, recompute=True)

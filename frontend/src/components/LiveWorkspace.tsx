@@ -480,7 +480,11 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
       </div>
 
       {/* KPI Strip (56px) */}
-      <KpiStrip stats={state.stats} nodes={state.nodes} />
+      <KpiStrip
+        stats={state.stats}
+        nodes={state.nodes}
+        adsbSource={state.adsb_source}
+      />
 
       {/* Main Map + Right Rail */}
       <div className="live-body">
@@ -490,6 +494,10 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
             nodes={state.nodes}
             emitters={state.emitters}
             aircraftLayer={state.aircraft_layer}
+            liveAircraft={state.live_aircraft ?? []}
+            adsbSource={state.adsb_source ?? 'fallback'}
+            liveAircraftTotal={state.stats.live_aircraft_total ?? 0}
+            liveAircraftDegraded={state.stats.live_aircraft_degraded ?? 0}
             selected={selected}
             injectMode={injectMode}
             adsbOnly={adsbOnly}

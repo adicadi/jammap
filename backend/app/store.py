@@ -11,9 +11,11 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+import os
 from typing import Deque, Dict, List, Optional, Sequence
 import uuid
 
+from .adsb_live import LiveAdsbCache
 from .classifier import (
     PreviousFix,
     apply_spatial_corroboration,
@@ -56,6 +58,7 @@ class TacticalStore:
 
     def __init__(self, initial_scenario: ScenarioName = "baltic_kaliningrad") -> None:
         self.simulator = FleetSimulator(scenario=initial_scenario)
+        self.adsb_cache = LiveAdsbCache()
         self._entries: Dict[str, _NodeEntry] = {}
         self._effective_nodes: List[NodeState] = []
         self._emitters: List[EmitterEstimate] = []
@@ -298,7 +301,26 @@ class TacticalStore:
     def get_state(self) -> TacticalState:
         nodes = self._effective_nodes
         emitters = self._emitters
-        aircraft = self.simulator.aircraft_layer
+
+        # Pull live commercial ADS-B (NIC/NACp) from adsb.lol / adsb.fi (cached, non-blocking locally)
+        blocking = os.getenv("VERCEL") == "1"
+        adsb_snap = self.adsb_cache.get_snapshot(
+            self.scenario, blocking_if_missing=blocking
+        )
+        if adsb_snap is not None and adsb_snap.source != "fallback":
+            live_aircraft = adsb_snap.aircraft
+            aircraft = adsb_snap.zones if adsb_snap.zones else self.simulator.aircraft_layer
+            adsb_source = adsb_snap.source
+            adsb_updated_at = adsb_snap.updated_at
+            live_aircraft_total = adsb_snap.total_raw
+            live_aircraft_degraded = adsb_snap.degraded_total
+        else:
+            live_aircraft = []
+            aircraft = self.simulator.aircraft_layer
+            adsb_source = "fallback"
+            adsb_updated_at = None
+            live_aircraft_total = 0
+            live_aircraft_degraded = 0
 
         jammed_nodes = sum(1 for n in nodes if n.classification == "jamming")
         spoofed_nodes = sum(1 for n in nodes if n.classification == "spoofing")
@@ -326,6 +348,8 @@ class TacticalStore:
             active_emitters=len(emitters),
             store_forward_packets=self._store_forward_packets,
             aircraft_blindspot_pct=aircraft_blindspot_pct,
+            live_aircraft_total=live_aircraft_total,
+            live_aircraft_degraded=live_aircraft_degraded,
         )
 
         return TacticalState(
@@ -334,6 +358,9 @@ class TacticalStore:
             nodes=nodes,
             emitters=emitters,
             aircraft_layer=aircraft,
+            live_aircraft=live_aircraft,
+            adsb_source=adsb_source,
+            adsb_updated_at=adsb_updated_at,
             recent_alerts=list(self._recent_alerts),
         )
 

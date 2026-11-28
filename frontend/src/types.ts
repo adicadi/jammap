@@ -86,6 +86,20 @@ export interface AircraftZone {
   label: string;
 }
 
+export interface LiveAircraft {
+  hex: string;
+  callsign: string;
+  lat: number;
+  lon: number;
+  altitude_ft: number | null;
+  ground_speed_kt: number | null;
+  track_deg: number | null;
+  nic: number | null;
+  nac_p: number | null;
+  gps_degraded: boolean;
+  source: string;
+}
+
 export interface AlertItem {
   id: string;
   timestamp: string;
@@ -105,6 +119,8 @@ export interface TacticalStats {
   active_emitters: number;
   store_forward_packets: number;
   aircraft_blindspot_pct: number;
+  live_aircraft_total?: number;
+  live_aircraft_degraded?: number;
 }
 
 export interface TacticalState {
@@ -113,6 +129,9 @@ export interface TacticalState {
   nodes: SensorNode[];
   emitters: Emitter[];
   aircraft_layer: AircraftZone[];
+  live_aircraft?: LiveAircraft[];
+  adsb_source?: string;
+  adsb_updated_at?: string | null;
   recent_alerts: AlertItem[];
 }
 

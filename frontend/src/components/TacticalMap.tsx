@@ -5,6 +5,7 @@ import { Crosshair, Layers, X } from 'lucide-react';
 import type {
   AircraftZone,
   Emitter,
+  LiveAircraft,
   MapLayerVisibility,
   ScenarioName,
   SelectedEntity,
@@ -38,6 +39,10 @@ interface TacticalMapProps {
   nodes: SensorNode[];
   emitters: Emitter[];
   aircraftLayer: AircraftZone[];
+  liveAircraft?: LiveAircraft[];
+  adsbSource?: string;
+  liveAircraftTotal?: number;
+  liveAircraftDegraded?: number;
   selected: SelectedEntity;
   injectMode: ThreatType | null;
   adsbOnly: boolean;
@@ -68,6 +73,10 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   nodes,
   emitters,
   aircraftLayer,
+  liveAircraft = [],
+  adsbSource = 'fallback',
+  liveAircraftTotal = 0,
+  liveAircraftDegraded = 0,
   selected,
   injectMode,
   adsbOnly,
@@ -234,7 +243,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     map.flyTo([flyToRequest.lat, flyToRequest.lon], targetZoom, { duration: 0.8 });
   }, [flyToRequest]);
 
-  // Render High-Altitude ADS-B Contrast Zones
+  // Render High-Altitude ADS-B Contrast Zones + Live Real-Time Aircraft (NIC / NACp)
   useEffect(() => {
     const group = aircraftGroupRef.current;
     if (!group) return;
@@ -244,22 +253,26 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     const palette = DATA_PALETTE;
 
     aircraftLayer.forEach((zone) => {
+      const isLiveZone = zone.id.startsWith('LIVE-ADSB-');
       const circle = L.circle([zone.lat, zone.lon], {
         radius: zone.radius_m,
-        color: palette.adsbStroke,
-        weight: 1.25,
+        color: isLiveZone ? palette.accent : palette.adsbStroke,
+        weight: isLiveZone ? 1.5 : 1.25,
         dashArray: '6 5',
-        opacity: 0.72,
-        fillColor: palette.adsbFill,
-        fillOpacity: 0.08,
+        opacity: isLiveZone ? 0.78 : 0.72,
+        fillColor: isLiveZone ? palette.accent : palette.adsbFill,
+        fillOpacity: isLiveZone ? 0.06 : 0.08,
         interactive: true,
       });
 
       const nicPct = Math.round(
         zone.nic_degradation <= 1 ? zone.nic_degradation * 100 : zone.nic_degradation,
       );
+      const badgeTitle = isLiveZone
+        ? `Live ADS-B NIC&lt;7 cluster (${adsbSource})`
+        : 'Aircraft ADS-B (&gt;10,000 ft, 6h lag)';
       circle.bindTooltip(
-        `<div style="font-weight:500;margin-bottom:2px;">Aircraft ADS-B (&gt;10,000 ft, 6h lag)</div>` +
+        `<div style="font-weight:500;margin-bottom:2px;">${badgeTitle}</div>` +
           `<div class="mono" style="font-size:11px;color:${palette.fgSecondary};">${zone.id} · NIC degradation ${nicPct}%</div>` +
           `<div style="font-size:11px;color:${palette.fgMuted};margin-top:2px;">${zone.label}</div>`,
         {
@@ -272,12 +285,53 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       const labelIcon = L.divIcon({
         className: '',
-        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-family:var(--font-mono);font-size:10px;color:var(--fg-secondary);background:var(--chrome);border:1px dashed var(--line-strong);padding:2px 6px;border-radius:4px;">Aircraft ADS-B (&gt;10,000 ft, 6h lag)</div>`,
+        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-family:var(--font-mono);font-size:10px;color:${isLiveZone ? palette.accent : 'var(--fg-secondary)'};background:var(--chrome);border:1px dashed ${isLiveZone ? palette.accent : 'var(--line-strong)'};padding:2px 6px;border-radius:4px;">${badgeTitle}</div>`,
         iconSize: [0, 0],
       });
       L.marker([zone.lat, zone.lon], { icon: labelIcon, interactive: false }).addTo(group);
     });
-  }, [aircraftLayer, layers.aircraft, adsbOnly]);
+
+    // Plot real-time commercial flights from adsb.lol / adsb.fi
+    liveAircraft.forEach((ac) => {
+      const heading = ac.track_deg != null && Number.isFinite(ac.track_deg) ? ac.track_deg : 0;
+      const color = ac.gps_degraded ? palette.accent : '#8d99a8';
+      const stroke = ac.gps_degraded ? '#0f0f10' : '#0f0f10';
+      const size = ac.gps_degraded ? 16 : 12;
+      const icon = L.divIcon({
+        className: '',
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        html: `<svg width="${size}" height="${size}" viewBox="0 0 16 16" style="transform:rotate(${heading.toFixed(0)}deg);display:block;opacity:${ac.gps_degraded ? '0.98' : '0.68'};"><path d="M8 1.5L13.2 13.5L8 10.6L2.8 13.5L8 1.5Z" fill="${color}" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
+      });
+      const marker = L.marker([ac.lat, ac.lon], {
+        icon,
+        zIndexOffset: ac.gps_degraded ? 420 : 180,
+      });
+
+      const altStr = ac.altitude_ft != null ? `${ac.altitude_ft.toLocaleString()} ft` : 'Alt N/A';
+      const spdStr = ac.ground_speed_kt != null ? `${Math.round(ac.ground_speed_kt)} kt` : '';
+      const nicStr = ac.nic != null ? `NIC ${ac.nic}` : 'NIC N/A';
+      const nacStr = ac.nac_p != null ? `NACp ${ac.nac_p}` : '';
+      const statusHtml = ac.gps_degraded
+        ? `<span style="color:${palette.accent};font-weight:500;">GPS DEGRADED</span>`
+        : `<span style="color:${palette.nominal};">Nominal GNSS</span>`;
+
+      marker.bindTooltip(
+        `<div style="display:flex;align-items:center;gap:8px;font-weight:500;">` +
+          `<span class="mono">${ac.callsign}</span>` +
+          `<span class="mono" style="font-size:10px;color:${palette.fgMuted};">LIVE ADS-B · ${ac.source}</span>` +
+          `</div>` +
+          `<div class="mono" style="font-size:11px;margin-top:3px;">${statusHtml} · ${nicStr}${nacStr ? ` · ${nacStr}` : ''}</div>` +
+          `<div class="mono" style="font-size:11px;color:${palette.fgSecondary};margin-top:2px;">${altStr}${spdStr ? ` · ${spdStr}` : ''} · ICAO ${ac.hex}</div>`,
+        {
+          className: 'chart-tooltip',
+          direction: 'top',
+          offset: [0, -8],
+        },
+      );
+      marker.addTo(group);
+    });
+  }, [aircraftLayer, liveAircraft, adsbSource, layers.aircraft, adsbOnly]);
 
   // Render Triangulation Bearing Vectors for selected emitter
   useEffect(() => {
@@ -558,9 +612,12 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         {adsbOnly && (
           <div className="blindspot-banner">
             <span>
-              {hiddenByAdsbCount > 0
-                ? `${hiddenByAdsbCount} ground ${hiddenByAdsbCount === 1 ? 'emitter' : 'emitters'} invisible in ADS-B view`
-                : 'Showing high-altitude aircraft ADS-B layer only (>10,000 ft)'}
+              {adsbSource !== 'fallback' && liveAircraftTotal > 0
+                ? `Live ADS-B (${adsbSource}): ${liveAircraftTotal} flights (${liveAircraftDegraded} NIC<7)` +
+                  (hiddenByAdsbCount > 0 ? ` · ${hiddenByAdsbCount} surface emitters hidden` : '')
+                : hiddenByAdsbCount > 0
+                  ? `${hiddenByAdsbCount} ground ${hiddenByAdsbCount === 1 ? 'emitter' : 'emitters'} invisible in ADS-B view`
+                  : 'Showing high-altitude aircraft ADS-B layer only (>10,000 ft)'}
             </span>
             <button
               type="button"
@@ -676,7 +733,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
           <label
             className="layer-toggle-row"
-            title="High-altitude aircraft ADS-B zones (>10,000 ft, 6h lag) shown for comparison"
+            title={
+              adsbSource !== 'fallback'
+                ? `Real-time commercial flights from ${adsbSource} with live NIC/NACp GPS integrity`
+                : 'High-altitude aircraft ADS-B zones (>10,000 ft) shown for comparison'
+            }
           >
             <span className="layer-toggle-left">
               <input
@@ -685,10 +746,18 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                 checked={layers.aircraft}
                 onChange={(e) => setLayers((prev) => ({ ...prev, aircraft: e.target.checked }))}
               />
-              <span>Aircraft ADS-B (&gt;10k ft)</span>
+              <span>{adsbSource !== 'fallback' ? 'Live ADS-B flights' : 'Aircraft ADS-B (>10k ft)'}</span>
             </span>
-            <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
-              {aircraftLayer.length}
+            <span
+              className="mono"
+              style={{
+                fontSize: 12,
+                color: liveAircraftDegraded > 0 ? 'var(--accent)' : 'var(--fg-muted)',
+              }}
+            >
+              {adsbSource !== 'fallback' && liveAircraftTotal > 0
+                ? `${liveAircraftTotal} (${liveAircraftDegraded}!)`
+                : aircraftLayer.length}
             </span>
           </label>
 

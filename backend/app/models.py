@@ -144,6 +144,20 @@ class AircraftZone(BaseModel):
     label: str
 
 
+class LiveAircraft(BaseModel):
+    hex: str
+    callsign: str
+    lat: float
+    lon: float
+    altitude_ft: Optional[int] = None
+    ground_speed_kt: Optional[float] = None
+    track_deg: Optional[float] = None
+    nic: Optional[int] = None
+    nac_p: Optional[int] = None
+    gps_degraded: bool = False
+    source: str = "adsb.lol"
+
+
 class AlertItem(BaseModel):
     id: str
     timestamp: str
@@ -163,6 +177,8 @@ class TacticalStats(BaseModel):
     active_emitters: int
     store_forward_packets: int
     aircraft_blindspot_pct: int
+    live_aircraft_total: int = 0
+    live_aircraft_degraded: int = 0
 
 
 class TacticalState(BaseModel):
@@ -171,6 +187,9 @@ class TacticalState(BaseModel):
     nodes: List[NodeState]
     emitters: List[EmitterEstimate]
     aircraft_layer: List[AircraftZone]
+    live_aircraft: List[LiveAircraft] = Field(default_factory=list)
+    adsb_source: str = "fallback"
+    adsb_updated_at: Optional[str] = None
     recent_alerts: List[AlertItem]
 
 
