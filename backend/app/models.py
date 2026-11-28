@@ -156,6 +156,7 @@ class LiveAircraft(BaseModel):
     nac_p: Optional[int] = None
     gps_degraded: bool = False
     source: str = "adsb.lol"
+    trail: List[List[float]] = Field(default_factory=list)
 
 
 class AlertItem(BaseModel):

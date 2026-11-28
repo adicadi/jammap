@@ -12,12 +12,14 @@ networks (adsb.lol primary, adsb.fi automatic fallback).
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 import json
+import math
 import os
 import threading
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Deque, Dict, List, Optional, Tuple
 import urllib.request
 
 from .geolocation import haversine_m
@@ -76,6 +78,31 @@ def _safe_float(val: object) -> Optional[float]:
         return float(val)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return None
+
+
+def _project_backtrack(
+    lat: float,
+    lon: float,
+    track_deg: Optional[float],
+    speed_kt: Optional[float],
+    minutes_back: float = 3.5,
+) -> List[List[float]]:
+    """Compute a short realistic trailing wake from heading & groundspeed when only 1 sample exists."""
+    if track_deg is None or not math.isfinite(track_deg):
+        return [[round(lat, 5), round(lon, 5)]]
+    spd = speed_kt if (speed_kt is not None and speed_kt > 40.0) else 380.0
+    # Distance in meters over `minutes_back` minutes (1 knot = 0.514444 m/s)
+    dist_m = min(65_000.0, max(8_000.0, spd * 0.514444 * (minutes_back * 60.0)))
+    back_rad = math.radians((track_deg + 180.0) % 360.0)
+    cos_lat = max(0.15, math.cos(math.radians(lat)))
+    # 3 intermediate vertices along the recent wake for smooth map rendering
+    pts: List[List[float]] = []
+    for frac in (1.0, 0.5, 0.0):
+        d = dist_m * frac
+        dlat = (d * math.cos(back_rad)) / 111_320.0
+        dlon = (d * math.sin(back_rad)) / (111_320.0 * cos_lat)
+        pts.append([round(lat + dlat, 5), round(lon + dlon, 5)])
+    return pts
 
 
 def _cluster_degraded_aircraft(
@@ -209,6 +236,8 @@ def fetch_sector_adsb(
             )
             hex_code = str(item.get("hex") or "").strip().upper() or "UNK"
             callsign = str(item.get("flight") or "").strip() or hex_code
+            gs = _safe_float(item.get("gs"))
+            trk = _safe_float(item.get("track"))
             parsed.append(
                 LiveAircraft(
                     hex=hex_code,
@@ -216,12 +245,13 @@ def fetch_sector_adsb(
                     lat=round(lat, 5),
                     lon=round(lon, 5),
                     altitude_ft=alt_ft,
-                    ground_speed_kt=_safe_float(item.get("gs")),
-                    track_deg=_safe_float(item.get("track")),
+                    ground_speed_kt=gs,
+                    track_deg=trk,
                     nic=nic,
                     nac_p=nac_p,
                     gps_degraded=degraded,
                     source=source_name,
+                    trail=_project_backtrack(lat, lon, trk, gs, minutes_back=3.5),
                 )
             )
 
@@ -247,12 +277,43 @@ def fetch_sector_adsb(
 
 
 class LiveAdsbCache:
-    """Thread-safe per-sector cache for live ADS-B NIC/NACp telemetry."""
+    """Thread-safe per-sector cache for live ADS-B NIC/NACp telemetry and trails."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._cache: Dict[ScenarioName, AdsbSnapshot] = {}
         self._inflight: Dict[ScenarioName, bool] = {}
+        self._trails: Dict[str, Deque[Tuple[float, float, float]]] = {}
+
+    def _enrich_trails(self, snap: AdsbSnapshot) -> AdsbSnapshot:
+        """Append live aircraft positions to rolling history and attach multi-point trails."""
+        now = time.monotonic()
+        cutoff = now - 420.0  # retain 7 minutes of flight path breadcrumbs
+        for ac in snap.aircraft:
+            hist = self._trails.get(ac.hex)
+            if hist is None:
+                hist = deque(maxlen=18)
+                self._trails[ac.hex] = hist
+            while hist and hist[0][2] < cutoff:
+                hist.popleft()
+            if not hist or haversine_m(hist[-1][0], hist[-1][1], ac.lat, ac.lon) >= 250.0:
+                hist.append((ac.lat, ac.lon, now))
+            if len(hist) >= 2:
+                # Prepend a short wake before the oldest recorded point for visual continuity
+                head_wake = _project_backtrack(
+                    hist[0][0], hist[0][1], ac.track_deg, ac.ground_speed_kt, minutes_back=2.0
+                )[:-1]
+                ac.trail = head_wake + [[round(p[0], 5), round(p[1], 5)] for p in hist]
+            else:
+                ac.trail = _project_backtrack(
+                    ac.lat, ac.lon, ac.track_deg, ac.ground_speed_kt, minutes_back=3.5
+                )
+        # Prune stale aircraft trails periodically
+        if len(self._trails) > 400:
+            stale = [h for h, dq in self._trails.items() if not dq or dq[-1][2] < cutoff]
+            for h in stale:
+                self._trails.pop(h, None)
+        return snap
 
     def get_snapshot(
         self,
@@ -272,7 +333,6 @@ class LiveAdsbCache:
                 return snap
 
             if blocking_if_missing and (snap is None or (now - snap.fetched_mono) >= CACHE_TTL_SEC):
-                # In serverless (Vercel) we fetch inline with tight timeout so data arrives in the same invocation
                 if not already_fetching:
                     self._inflight[scenario] = True
                 else:
@@ -288,11 +348,11 @@ class LiveAdsbCache:
                     t.start()
                 return snap
 
-        # Inline bounded fetch path (Vercel serverless)
         try:
             fresh = fetch_sector_adsb(scenario, timeout_sec=3.0)
             with self._lock:
                 if fresh is not None:
+                    self._enrich_trails(fresh)
                     self._cache[scenario] = fresh
                     return fresh
                 return self._cache.get(scenario)
@@ -305,6 +365,7 @@ class LiveAdsbCache:
             fresh = fetch_sector_adsb(scenario, timeout_sec=4.5)
             if fresh is not None:
                 with self._lock:
+                    self._enrich_trails(fresh)
                     self._cache[scenario] = fresh
         finally:
             with self._lock:

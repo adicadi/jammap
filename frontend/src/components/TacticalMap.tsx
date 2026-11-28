@@ -68,6 +68,22 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+function projectForward(
+  lat: number,
+  lon: number,
+  trackDeg: number,
+  speedKt: number | null,
+  minutesAhead = 1.6,
+): [number, number] {
+  const spd = speedKt != null && speedKt > 40 ? speedKt : 380;
+  const distM = Math.min(35000, Math.max(5000, spd * 0.514444 * (minutesAhead * 60)));
+  const rad = (trackDeg * Math.PI) / 180;
+  const cosLat = Math.max(0.15, Math.cos((lat * Math.PI) / 180));
+  const dLat = (distM * Math.cos(rad)) / 111320;
+  const dLon = (distM * Math.sin(rad)) / (111320 * cosLat);
+  return [lat + dLat, lon + dLon];
+}
+
 export const TacticalMap: React.FC<TacticalMapProps> = ({
   scenario,
   nodes,
@@ -110,6 +126,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
   const [cursorCoords, setCursorCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [basemap, setBasemap] = useState<'chart' | 'satellite'>('chart');
+  const [view3d, setView3d] = useState<boolean>(false);
   const [layersOpen, setLayersOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth > 840 : true,
   );
@@ -119,6 +136,29 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     emitters: true,
     aircraft: true,
   });
+  // Client-side rolling aircraft trail history so flight paths grow smoothly across polls
+  const flightTrailsRef = useRef<Map<string, [number, number][]>>(new Map());
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (
+        el &&
+        (el.tagName === 'INPUT' ||
+          el.tagName === 'TEXTAREA' ||
+          el.tagName === 'SELECT' ||
+          el.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key.toLowerCase() === 't') {
+        setView3d((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const onResize = () => {
@@ -291,18 +331,99 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       L.marker([zone.lat, zone.lon], { icon: labelIcon, interactive: false }).addTo(group);
     });
 
-    // Plot real-time commercial flights from adsb.lol / adsb.fi
+    // Plot real-time commercial flights + live flight paths from adsb.lol / adsb.fi
+    const trailsMap = flightTrailsRef.current;
+    const seenHex = new Set<string>();
+
     liveAircraft.forEach((ac) => {
+      seenHex.add(ac.hex);
       const heading = ac.track_deg != null && Number.isFinite(ac.track_deg) ? ac.track_deg : 0;
       const color = ac.gps_degraded ? palette.accent : '#8d99a8';
-      const stroke = ac.gps_degraded ? '#0f0f10' : '#0f0f10';
+      const trailColor = ac.gps_degraded ? palette.accent : '#758599';
+
+      // Merge backend wake/trail with client-accumulated real breadcrumbs
+      let pts = trailsMap.get(ac.hex);
+      if (!pts || pts.length === 0) {
+        pts =
+          ac.trail && ac.trail.length >= 2
+            ? ac.trail.map((p) => [p[0], p[1]] as [number, number])
+            : [[ac.lat, ac.lon]];
+      } else {
+        const last = pts[pts.length - 1];
+        if (haversineMeters(last[0], last[1], ac.lat, ac.lon) >= 200) {
+          pts = [...pts, [ac.lat, ac.lon] as [number, number]].slice(-24);
+        }
+      }
+      trailsMap.set(ac.hex, pts);
+
+      // 1) Solid trailing live airline flight path
+      if (pts.length >= 2) {
+        L.polyline(pts, {
+          color: trailColor,
+          weight: ac.gps_degraded ? 1.85 : 1.15,
+          opacity: ac.gps_degraded ? 0.85 : 0.44,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: false,
+        }).addTo(group);
+      }
+
+      // 2) Short dashed projected forward heading vector
+      if (ac.track_deg != null && Number.isFinite(ac.track_deg)) {
+        const ahead = projectForward(ac.lat, ac.lon, ac.track_deg, ac.ground_speed_kt, 1.8);
+        L.polyline(
+          [
+            [ac.lat, ac.lon],
+            ahead,
+          ],
+          {
+            color: trailColor,
+            weight: ac.gps_degraded ? 1.25 : 0.9,
+            dashArray: '3 4',
+            opacity: ac.gps_degraded ? 0.58 : 0.28,
+            interactive: false,
+          },
+        ).addTo(group);
+      }
+
+      // 3) Aircraft marker (elevated on a 3D altitude stem in 3D view, crisp chevron in 2D)
       const size = ac.gps_degraded ? 16 : 12;
-      const icon = L.divIcon({
-        className: '',
-        iconSize: [size, size],
-        iconAnchor: [size / 2, size / 2],
-        html: `<svg width="${size}" height="${size}" viewBox="0 0 16 16" style="transform:rotate(${heading.toFixed(0)}deg);display:block;opacity:${ac.gps_degraded ? '0.98' : '0.68'};"><path d="M8 1.5L13.2 13.5L8 10.6L2.8 13.5L8 1.5Z" fill="${color}" stroke="${stroke}" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
-      });
+      const altFt = ac.altitude_ft ?? 28000;
+      const flLabel = altFt >= 1000 ? `FL${Math.round(altFt / 100)}` : `${altFt}ft`;
+
+      let icon: L.DivIcon;
+      if (view3d) {
+        const stemH = Math.max(14, Math.min(48, Math.round((altFt / 40000) * 44)));
+        const tagHtml =
+          ac.gps_degraded
+            ? `<span class="ac3d-tag degraded">${ac.callsign} · ${flLabel}</span>`
+            : `<span class="ac3d-tag">${flLabel}</span>`;
+        icon = L.divIcon({
+          className: '',
+          iconSize: [24, stemH + 24],
+          iconAnchor: [12, stemH + 18],
+          html: `
+            <div class="ac3d-wrap" style="height:${stemH + 24}px;">
+              ${tagHtml}
+              <div class="ac3d-plane" style="bottom:${stemH}px;">
+                <svg width="${size}" height="${size}" viewBox="0 0 16 16" style="transform:rotate(${heading.toFixed(0)}deg);display:block;">
+                  <path d="M8 1.5L13.2 13.5L8 10.6L2.8 13.5L8 1.5Z" fill="${color}" stroke="#0f0f10" stroke-width="1.2" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div class="ac3d-stem" style="height:${stemH}px;background:linear-gradient(to bottom, ${color}, rgba(255,255,255,0.08));"></div>
+              <div class="ac3d-shadow" style="background:${color};"></div>
+            </div>
+          `,
+        });
+      } else {
+        icon = L.divIcon({
+          className: '',
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+          html: `<svg width="${size}" height="${size}" viewBox="0 0 16 16" style="transform:rotate(${heading.toFixed(0)}deg);display:block;opacity:${ac.gps_degraded ? '0.98' : '0.72'};"><path d="M8 1.5L13.2 13.5L8 10.6L2.8 13.5L8 1.5Z" fill="${color}" stroke="#0f0f10" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
+        });
+      }
+
       const marker = L.marker([ac.lat, ac.lon], {
         icon,
         zIndexOffset: ac.gps_degraded ? 420 : 180,
@@ -326,12 +447,19 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         {
           className: 'chart-tooltip',
           direction: 'top',
-          offset: [0, -8],
+          offset: [0, -10],
         },
       );
       marker.addTo(group);
     });
-  }, [aircraftLayer, liveAircraft, adsbSource, layers.aircraft, adsbOnly]);
+
+    // Prune trails for aircraft that left the sector
+    if (trailsMap.size > 150) {
+      for (const k of trailsMap.keys()) {
+        if (!seenHex.has(k)) trailsMap.delete(k);
+      }
+    }
+  }, [aircraftLayer, liveAircraft, adsbSource, layers.aircraft, adsbOnly, view3d]);
 
   // Render Triangulation Bearing Vectors for selected emitter
   useEffect(() => {
@@ -566,8 +694,10 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const palette = DATA_PALETTE;
 
   return (
-    <div className={`map-stage ${injectMode ? 'inject-crosshair' : ''}`}>
-      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+    <div className={`map-stage ${injectMode ? 'inject-crosshair' : ''} ${view3d ? 'stage-3d' : ''}`}>
+      <div className={`map-viewport-3d ${view3d ? 'is-3d' : ''}`}>
+        <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      </div>
 
       {/* Top-Left Coordinate Readout, ADS-B Comparator & Placement Banner */}
       <div className="map-hud-topleft">
@@ -777,6 +907,25 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               Satellite
             </button>
           </div>
+
+          <div className="basemap-toggle" style={{ marginTop: 8 }} role="group" aria-label="Map projection view">
+            <button
+              type="button"
+              className={`segmented-btn ${!view3d ? 'active' : ''}`}
+              onClick={() => setView3d(false)}
+              title="Top-down 2D tactical map (Shortcut: T)"
+            >
+              2D Flat
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${view3d ? 'active' : ''}`}
+              onClick={() => setView3d(true)}
+              title="3D tactical perspective with aircraft altitude stems (Shortcut: T)"
+            >
+              3D Tilt
+            </button>
+          </div>
         </div>
         )}
       </div>
@@ -837,6 +986,10 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         <span className="kbd-legend-item">
           <span className="keycap">R</span>
           <span>Real only</span>
+        </span>
+        <span className="kbd-legend-item">
+          <span className="keycap">T</span>
+          <span>2D / 3D</span>
         </span>
         <span className="kbd-legend-item">
           <span className="keycap">G</span>

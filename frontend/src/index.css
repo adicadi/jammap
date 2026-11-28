@@ -1439,6 +1439,96 @@ select {
   min-height: 0;
   position: relative;
   background-color: var(--bg);
+  overflow: hidden;
+  perspective: 1350px;
+}
+
+.map-stage.stage-3d::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 92px;
+  pointer-events: none;
+  z-index: 650;
+  background: linear-gradient(to bottom, #0f0f10 0%, rgba(15, 15, 16, 0.55) 45%, transparent 100%);
+}
+
+.map-viewport-3d {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 62%;
+  transform: rotateX(0deg) scale(1);
+  transition: transform 650ms var(--ease);
+  will-change: transform;
+}
+
+.map-viewport-3d.is-3d {
+  transform: rotateX(44deg) scale(1.24) translateY(-3%);
+}
+
+/* 3D Altitude-Lifted Aircraft Stems */
+.ac3d-wrap {
+  position: relative;
+  width: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.ac3d-plane {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.8));
+}
+
+.ac3d-stem {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 1.5px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ac3d-shadow {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.ac3d-tag {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+  color: #b4bac4;
+  background: rgba(15, 15, 16, 0.85);
+  border: 1px solid rgba(141, 153, 168, 0.35);
+  padding: 2px 4px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.ac3d-tag.degraded {
+  color: var(--accent);
+  border-color: rgba(224, 159, 62, 0.55);
+  font-weight: 500;
 }
 
 .leaflet-container {

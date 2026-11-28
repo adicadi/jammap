@@ -98,6 +98,7 @@ export interface LiveAircraft {
   nac_p: number | null;
   gps_degraded: boolean;
   source: string;
+  trail?: [number, number][];
 }
 
 export interface AlertItem {
