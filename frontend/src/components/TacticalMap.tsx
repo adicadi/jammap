@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair, Layers, X } from 'lucide-react';
@@ -26,6 +26,11 @@ import {
   getThreatColor,
   isHardwareNode,
 } from '../utils/tactical';
+import { AircraftIcon, renderAircraftSvgHtml } from '../utils/aircraftSvg';
+
+const TacticalMap3D = React.lazy(() =>
+  import('./TacticalMap3D').then((m) => ({ default: m.TacticalMap3D })),
+);
 
 export interface FlyToRequest {
   lat: number;
@@ -127,6 +132,13 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const [cursorCoords, setCursorCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [basemap, setBasemap] = useState<'chart' | 'satellite'>('chart');
   const [view3d, setView3d] = useState<boolean>(false);
+  const [localFlyTo, setLocalFlyTo] = useState<FlyToRequest | null>(null);
+  const initScenarioMeta = SCENARIOS[scenario] || SCENARIOS.baltic_kaliningrad;
+  const lastCenterRef = useRef<{ lat: number; lon: number; zoom: number }>({
+    lat: initScenarioMeta.center[0],
+    lon: initScenarioMeta.center[1],
+    zoom: initScenarioMeta.zoom,
+  });
   const [layersOpen, setLayersOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth > 840 : true,
   );
@@ -219,7 +231,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
     map.on('moveend', () => {
       const c = map.getCenter();
-      onCenterChangeRef.current({ lat: c.lat, lon: c.lng, zoom: map.getZoom() });
+      const nextCenter = { lat: c.lat, lon: c.lng, zoom: map.getZoom() };
+      lastCenterRef.current = nextCenter;
+      onCenterChangeRef.current(nextCenter);
     });
 
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -338,8 +352,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     liveAircraft.forEach((ac) => {
       seenHex.add(ac.hex);
       const heading = ac.track_deg != null && Number.isFinite(ac.track_deg) ? ac.track_deg : 0;
-      const color = ac.gps_degraded ? palette.accent : '#8d99a8';
-      const trailColor = ac.gps_degraded ? palette.accent : '#758599';
+      const trailColor = ac.gps_degraded ? palette.accent : '#5ea9cf';
 
       // Merge backend wake/trail with client-accumulated real breadcrumbs
       let pts = trailsMap.get(ac.hex);
@@ -386,43 +399,20 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         ).addTo(group);
       }
 
-      // 3) Aircraft marker (elevated on a 3D altitude stem in 3D view, crisp chevron in 2D)
-      const size = ac.gps_degraded ? 16 : 12;
-      const altFt = ac.altitude_ft ?? 28000;
-      const flLabel = altFt >= 1000 ? `FL${Math.round(altFt / 100)}` : `${altFt}ft`;
-
-      let icon: L.DivIcon;
-      if (view3d) {
-        const stemH = Math.max(14, Math.min(48, Math.round((altFt / 40000) * 44)));
-        const tagHtml =
-          ac.gps_degraded
-            ? `<span class="ac3d-tag degraded">${ac.callsign} · ${flLabel}</span>`
-            : `<span class="ac3d-tag">${flLabel}</span>`;
-        icon = L.divIcon({
-          className: '',
-          iconSize: [24, stemH + 24],
-          iconAnchor: [12, stemH + 18],
-          html: `
-            <div class="ac3d-wrap" style="height:${stemH + 24}px;">
-              ${tagHtml}
-              <div class="ac3d-plane" style="bottom:${stemH}px;">
-                <svg width="${size}" height="${size}" viewBox="0 0 16 16" style="transform:rotate(${heading.toFixed(0)}deg);display:block;">
-                  <path d="M8 1.5L13.2 13.5L8 10.6L2.8 13.5L8 1.5Z" fill="${color}" stroke="#0f0f10" stroke-width="1.2" stroke-linejoin="round"/>
-                </svg>
-              </div>
-              <div class="ac3d-stem" style="height:${stemH}px;background:linear-gradient(to bottom, ${color}, rgba(255,255,255,0.08));"></div>
-              <div class="ac3d-shadow" style="background:${color};"></div>
-            </div>
-          `,
-        });
-      } else {
-        icon = L.divIcon({
-          className: '',
-          iconSize: [size, size],
-          iconAnchor: [size / 2, size / 2],
-          html: `<svg width="${size}" height="${size}" viewBox="0 0 16 16" style="transform:rotate(${heading.toFixed(0)}deg);display:block;opacity:${ac.gps_degraded ? '0.98' : '0.72'};"><path d="M8 1.5L13.2 13.5L8 10.6L2.8 13.5L8 1.5Z" fill="${color}" stroke="#0f0f10" stroke-width="1.2" stroke-linejoin="round"/></svg>`,
-        });
-      }
+      // 3) Proper commercial airliner SVG silhouette oriented along true heading
+      const planeColor = ac.gps_degraded ? palette.accent : '#38bdf8';
+      const size = ac.gps_degraded ? 22 : 18;
+      const icon = L.divIcon({
+        className: '',
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        html: renderAircraftSvgHtml({
+          size,
+          headingDeg: heading,
+          color: planeColor,
+          opacity: ac.gps_degraded ? 0.98 : 0.86,
+        }),
+      });
 
       const marker = L.marker([ac.lat, ac.lon], {
         icon,
@@ -694,9 +684,30 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const hiddenByAdsbCount = emitters.filter((e) => !e.aircraft_visible).length;
   const palette = DATA_PALETTE;
 
-  const flyToRealHardware = () => {
+  // When switching back from 3D WebGL to 2D Leaflet, sync view and invalidate tile layout
+  useEffect(() => {
+    if (view3d) return;
     const map = mapRef.current;
-    if (!map || realHardwareNodes.length === 0) return;
+    if (!map) return;
+    const c = lastCenterRef.current;
+    map.invalidateSize();
+    map.setView([c.lat, c.lon], c.zoom, { animate: false });
+  }, [view3d]);
+
+  const effectiveFlyTo =
+    localFlyTo && (!flyToRequest || localFlyTo.nonce >= flyToRequest.nonce)
+      ? localFlyTo
+      : flyToRequest;
+
+  const flyToRealHardware = () => {
+    if (realHardwareNodes.length === 0) return;
+    if (view3d) {
+      const target = realHardwareNodes[0];
+      setLocalFlyTo({ lat: target.lat, lon: target.lon, zoom: 14, nonce: Date.now() });
+      return;
+    }
+    const map = mapRef.current;
+    if (!map) return;
     if (realHardwareNodes.length === 1) {
       map.flyTo([realHardwareNodes[0].lat, realHardwareNodes[0].lon], 14, { duration: 0.7 });
       return;
@@ -707,9 +718,50 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
   return (
     <div className={`map-stage ${injectMode ? 'inject-crosshair' : ''} ${view3d ? 'stage-3d' : ''}`}>
-      <div className={`map-viewport-3d ${view3d ? 'is-3d' : ''}`}>
+      {/* 2D Tactical Map (Leaflet) */}
+      <div
+        className="map-viewport-2d"
+        style={{ width: '100%', height: '100%', display: view3d ? 'none' : 'block' }}
+      >
         <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
       </div>
+
+      {/* True GPU WebGL 3D Tactical Map (MapLibre GL: 3D domes, pitch/orbit, elevated airliners) */}
+      {view3d && (
+        <Suspense
+          fallback={
+            <div className="map3d-webgl-root" style={{ display: 'grid', placeItems: 'center', color: 'var(--fg-muted)' }}>
+              <span className="mono" style={{ fontSize: 12 }}>Initializing 3D WebGL airspace...</span>
+            </div>
+          }
+        >
+          <TacticalMap3D
+            scenario={scenario}
+            initialCenter={lastCenterRef.current}
+            basemap={basemap}
+            layers={layers}
+            nodes={nodes}
+            emitters={emitters}
+            aircraftLayer={aircraftLayer}
+            liveAircraft={liveAircraft}
+            adsbSource={adsbSource}
+            selected={selected}
+            injectMode={injectMode}
+            adsbOnly={adsbOnly}
+            realOnly={realOnly}
+            flyToRequest={effectiveFlyTo}
+            flightTrailsRef={flightTrailsRef}
+            onSelectNode={onSelectNode}
+            onSelectEmitter={onSelectEmitter}
+            onMapInjectClick={onMapInjectClick}
+            onCenterChange={(c) => {
+              lastCenterRef.current = c;
+              onCenterChangeRef.current(c);
+            }}
+            onCursorCoordsChange={setCursorCoords}
+          />
+        </Suspense>
+      )}
 
       {/* Top-Left Coordinate Readout, ADS-B Comparator & Placement Banner */}
       <div className="map-hud-topleft">
@@ -725,30 +777,56 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           </span>
         </div>
 
-        <div
-          className="comparator-pill"
-          role="group"
-          aria-label="Compare Aircraft ADS-B against Jammap ground layer"
-        >
-          <button
-            type="button"
-            className={`comparator-btn ${adsbOnly ? 'active' : ''}`}
-            onClick={() => onToggleAdsbOnly(true)}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+          <div
+            className="comparator-pill"
+            role="group"
+            aria-label="Compare Aircraft ADS-B against Jammap ground layer"
           >
-            <span className="cmp-desktop">Aircraft ADS-B only</span>
-            <span className="cmp-mobile">ADS-B</span>
-          </button>
-          <button
-            type="button"
-            className={`comparator-btn ${!adsbOnly ? 'active' : ''}`}
-            onClick={() => onToggleAdsbOnly(false)}
+            <button
+              type="button"
+              className={`comparator-btn ${adsbOnly ? 'active' : ''}`}
+              onClick={() => onToggleAdsbOnly(true)}
+            >
+              <span className="cmp-desktop">Aircraft ADS-B only</span>
+              <span className="cmp-mobile">ADS-B</span>
+            </button>
+            <button
+              type="button"
+              className={`comparator-btn ${!adsbOnly ? 'active' : ''}`}
+              onClick={() => onToggleAdsbOnly(false)}
+            >
+              <span className="cmp-desktop">Jammap ground layer</span>
+              <span className="cmp-mobile">Jammap</span>
+            </button>
+            <span className="keycap" title="Press B to flip views">
+              B
+            </span>
+          </div>
+
+          <div
+            className="comparator-pill"
+            role="group"
+            aria-label="Switch between 2D Flat and WebGL 3D airspace view"
           >
-            <span className="cmp-desktop">Jammap ground layer</span>
-            <span className="cmp-mobile">Jammap</span>
-          </button>
-          <span className="keycap" title="Press B to flip views">
-            B
-          </span>
+            <button
+              type="button"
+              className={`comparator-btn ${!view3d ? 'active' : ''}`}
+              onClick={() => setView3d(false)}
+            >
+              <span>2D</span>
+            </button>
+            <button
+              type="button"
+              className={`comparator-btn ${view3d ? 'active' : ''}`}
+              onClick={() => setView3d(true)}
+            >
+              <span>3D</span>
+            </button>
+            <span className="keycap" title="Press T to toggle 3D WebGL view">
+              T
+            </span>
+          </div>
         </div>
 
         {adsbOnly && (
@@ -958,9 +1036,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               type="button"
               className={`segmented-btn ${view3d ? 'active' : ''}`}
               onClick={() => setView3d(true)}
-              title="3D tactical perspective with aircraft altitude stems (Shortcut: T)"
+              title="Interactive WebGL 3D airspace with volumetric RF domes and 3D airliners (Shortcut: T)"
             >
-              3D Tilt
+              3D View
             </button>
           </div>
         </div>
@@ -998,15 +1076,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           <span>Real hardware</span>
         </span>
         <span className="legend-item">
-          <span
-            style={{
-              width: 14,
-              height: 0,
-              borderTop: `1.5px dashed ${palette.adsbStroke}`,
-              display: 'inline-block',
-            }}
-          />
-          <span>Aircraft ADS-B</span>
+          <AircraftIcon size={14} color={palette.adsbStroke} headingDeg={45} />
+          <span>Commercial ADS-B</span>
         </span>
       </div>
 

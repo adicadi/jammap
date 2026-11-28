@@ -12,7 +12,6 @@ import {
   QrCode,
   Radio,
   Shield,
-  ShieldAlert,
   Smartphone,
   Truck,
 } from 'lucide-react';
@@ -23,13 +22,14 @@ import {
   DATA_PALETTE,
   SCENARIO_LIST,
   SCENARIOS,
-  THREAT_LABEL,
-  formatDistance,
   formatSigned,
   getClassificationColor,
   isHardwareNode,
 } from '../utils/tactical';
+import { AIRCRAFT_PATH_D } from '../utils/aircraftSvg';
 import { fetchAllCot, getAllCotUrl } from '../api/client';
+import { HeroAirspace3D } from './HeroAirspace3D';
+import { Spectrum3DCanvas } from './Spectrum3DCanvas';
 
 interface OverviewPageProps {
   state: TacticalState;
@@ -547,10 +547,13 @@ const InteractiveBlindspotDiagram: React.FC<{ mode: 'adsb' | 'jammap' }> = ({ mo
           strokeWidth="1.2"
         />
 
-        {/* High-altitude commercial aircraft (always visible — Air Layer) */}
-        <g transform="translate(552, 62)">
-          <circle cx="0" cy="0" r="24" fill={p.adsbFill} fillOpacity="0.09" stroke={p.adsbStroke} strokeDasharray="4 4" strokeWidth="1.2" />
-          <path d="M-12 0 L12 0 M2 -6 L7 0 L2 6" stroke={p.adsbStroke} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        {/* High-altitude commercial aircraft (proper jetliner silhouette + contrail wake) */}
+        <g transform="translate(544, 62)">
+          <line x1="-110" y1="0" x2="-16" y2="0" stroke={p.adsbStroke} strokeWidth="1.5" strokeOpacity="0.45" />
+          <circle cx="0" cy="0" r="24" fill={p.adsbFill} fillOpacity="0.08" stroke={p.adsbStroke} strokeDasharray="4 4" strokeWidth="1.1" />
+          <g transform="translate(-12, -12) rotate(90 12 12)">
+            <path d={AIRCRAFT_PATH_D} fill={p.adsbStroke} stroke="#090b0e" strokeWidth="0.9" strokeLinejoin="round" />
+          </g>
           <text x="32" y="-4" fill={p.fg} fontSize="11" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
             FIN1673 · FL340
           </text>
@@ -698,7 +701,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   };
 
   const scenarioMeta = SCENARIOS[state.scenario] || SCENARIOS.baltic_kaliningrad;
-  const blindPct = Math.round(state.stats.aircraft_blindspot_pct);
   const liveFlights = state.stats.live_aircraft_total ?? 0;
   const degradedFlights = state.stats.live_aircraft_degraded ?? 0;
   const hasLiveAdsb = Boolean(state.adsb_source && state.adsb_source !== 'fallback' && liveFlights > 0);
@@ -770,89 +772,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
             </div>
 
-            {/* Right (7 cols): Live Telemetry Console Card (Fixed Height — Zero Bounce) */}
-            <div className="console-card" aria-label="Live telemetry console">
-              <div className="console-topbar">
-                <div className="console-topbar-left">
-                  <span className="link-dot live" />
-                  <span>Live feed · {scenarioMeta.sectorTitle}</span>
-                </div>
-                <span className="console-blindspot">
-                  {hasLiveAdsb
-                    ? `${degradedFlights}/${liveFlights} ADS-B NIC<7`
-                    : `${blindPct}% missed by ADS-B`}
-                </span>
-              </div>
-
-              <div className="console-stats-row">
-                <div className="console-stat">
-                  <span className="console-stat-label">Active ground nodes</span>
-                  <span className="console-stat-value">{state.stats.total_nodes}</span>
-                </div>
-                <div className="console-stat">
-                  <span className="console-stat-label">Localized emitters</span>
-                  <span className="console-stat-value accent">{state.stats.active_emitters}</span>
-                </div>
-                <div className="console-stat">
-                  <span className="console-stat-label">Multipath blocked</span>
-                  <span className="console-stat-value">{state.stats.multipath_filtered}</span>
-                </div>
-              </div>
-
-              <LiveRfMatrixPlot nodes={state.nodes} />
-
-              <div className="console-emitters">
-                <div className="console-emitters-head">
-                  <span>Active emitters</span>
-                  <span className="mono">{scenarioMeta.coordLabel}</span>
-                </div>
-
-                <div className="console-emitters-list">
-                  {state.emitters.length === 0 ? (
-                    <button
-                      type="button"
-                      className="console-emitter-row console-emitter-empty"
-                      onClick={() => onNavigate('/live')}
-                    >
-                      <span className="console-emitter-region">
-                        No active emitters in this sector — open live map to inspect or inject
-                      </span>
-                      <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
-                    </button>
-                  ) : (
-                    state.emitters.slice(0, 3).map((em) => (
-                      <button
-                        key={em.id}
-                        type="button"
-                        className="console-emitter-row"
-                        onClick={() => onNavigate('/live')}
-                      >
-                        <div className="console-emitter-main">
-                          {em.threat_type === 'jamming' ? (
-                            <Radio size={16} strokeWidth={1.5} className="icon-muted" />
-                          ) : (
-                            <ShieldAlert size={16} strokeWidth={1.5} className="icon-muted" />
-                          )}
-                          <span className="mono console-emitter-id">{em.id}</span>
-                          <span className={`tag tag-${em.threat_type}`}>
-                            {THREAT_LABEL[em.threat_type]}
-                          </span>
-                          <span className="console-emitter-region">{em.region_label}</span>
-                        </div>
-
-                        <div className="console-emitter-meta">
-                          <span className="mono">±{formatDistance(em.cep_radius_m)}</span>
-                          {!em.aircraft_visible && (
-                            <span className="blind-flag">Missed by ADS-B</span>
-                          )}
-                          <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
-                        </div>
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
+            {/* Right (7 cols): Interactive 3D Tactical Airspace Diorama */}
+            <HeroAirspace3D state={state} onOpenLive={() => onNavigate('/live')} />
           </div>
         </div>
       </section>
@@ -1035,6 +956,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* 3D RF Spectrum Waterfall + Live Fleet C/N0 vs AGC Diagnostic Matrix */}
+            <div className="physics-visual-duo">
+              <Spectrum3DCanvas regime={activeRegime.id} />
+              <div className="physics-matrix-panel">
+                <LiveRfMatrixPlot nodes={state.nodes} />
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1067,6 +996,75 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 </article>
               );
             })}
+          </div>
+
+          {/* 3D Perspective Real Android Raw-RF Collector Showcase */}
+          <div className="hardware-3d-band">
+            <div className="hardware-3d-copy">
+              <div className="mono section-index" style={{ marginBottom: 8 }}>
+                Verified on real Android hardware
+              </div>
+              <h3 className="hardware-3d-title">
+                Native raw GNSS collector — zero external antennas required
+              </h3>
+              <p className="hardware-3d-lede">
+                Our compiled Android collector reads chipset hardware AGC, per-constellation C/N0
+                (GPS, Galileo, GLONASS, BeiDou), and IMU motion directly from{' '}
+                <code className="mono">GnssMeasurementsEvent</code> — with local JSONL offline
+                store-and-forward when cellular networks are jammed.
+              </p>
+              <div className="hardware-3d-actions">
+                <button type="button" className="btn btn-primary" onClick={onOpenQr}>
+                  <QrCode size={16} strokeWidth={1.5} />
+                  <span>Pair your phone now</span>
+                </button>
+                <a href="/sensor" className="btn" onClick={(e) => handleLink(e, '/sensor')}>
+                  <span>Open browser sensor</span>
+                  <ArrowRight size={15} strokeWidth={1.5} />
+                </a>
+              </div>
+            </div>
+
+            <div className="hardware-3d-stage" aria-label="3D Android raw GNSS telemetry preview">
+              <div className="hardware-3d-device">
+                <div className="hw3d-notch" />
+                <div className="hw3d-top">
+                  <div>
+                    <div className="hw3d-app">Jammap Sensor</div>
+                    <div className="hw3d-sub mono">android-cph2573 · Raw GNSS</div>
+                  </div>
+                  <span className="tag tag-normal">Live RF</span>
+                </div>
+
+                <div className="hw3d-grid">
+                  <div className="hw3d-cell">
+                    <span className="hw3d-lbl mono">Mean C/N0</span>
+                    <span className="hw3d-val mono">29.0 ±6.5</span>
+                  </div>
+                  <div className="hw3d-cell">
+                    <span className="hw3d-lbl mono">Hardware AGC</span>
+                    <span className="hw3d-val mono" style={{ color: 'var(--accent)' }}>
+                      −44.5 dB
+                    </span>
+                  </div>
+                  <div className="hw3d-cell">
+                    <span className="hw3d-lbl mono">Satellites</span>
+                    <span className="hw3d-val mono">10 / 59</span>
+                  </div>
+                  <div className="hw3d-cell">
+                    <span className="hw3d-lbl mono">Clock jump</span>
+                    <span className="hw3d-val mono">+0.0 ns</span>
+                  </div>
+                </div>
+
+                <div className="hw3d-constellations mono">
+                  <span>GPS 5</span>
+                  <span>GAL 8</span>
+                  <span>GLO 3</span>
+                  <span>BDS 2</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>

@@ -1464,42 +1464,103 @@ select {
   position: relative;
   background-color: var(--bg);
   overflow: hidden;
-  perspective: 1350px;
 }
 
-.map-stage.stage-3d::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 92px;
-  pointer-events: none;
-  z-index: 650;
-  background: linear-gradient(to bottom, #0f0f10 0%, rgba(15, 15, 16, 0.55) 45%, transparent 100%);
-}
-
-.map-viewport-3d {
+.map3d-webgl-root {
+  position: relative;
   width: 100%;
   height: 100%;
-  transform-origin: 50% 62%;
-  transform: rotateX(0deg) scale(1);
-  transition: transform 650ms var(--ease);
-  will-change: transform;
+  background-color: var(--chrome);
 }
 
-.map-viewport-3d.is-3d {
-  transform: rotateX(44deg) scale(1.24) translateY(-3%);
+.map3d-clickable {
+  cursor: pointer;
 }
 
-/* 3D Altitude-Lifted Aircraft Stems */
+.map3d-controls-pill {
+  position: absolute;
+  bottom: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 820;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background-color: rgba(13, 16, 20, 0.92);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(8px);
+}
+
+.map3d-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: 11.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .map3d-ctrl-btn:hover {
+    background-color: var(--raised);
+    color: var(--fg);
+  }
+}
+
+.map3d-ctrl-btn:active {
+  transform: scale(0.96);
+}
+
+.map3d-ctrl-btn.active {
+  background-color: rgba(240, 165, 51, 0.14);
+  border-color: rgba(240, 165, 51, 0.45);
+  color: var(--accent);
+}
+
+/* Dark theme styling for MapLibre built-in zoom/compass controls */
+.map3d-webgl-root .maplibregl-ctrl-bottom-left {
+  bottom: 52px;
+  left: 12px;
+}
+
+.map3d-webgl-root .maplibregl-ctrl-group {
+  background-color: var(--chrome);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+  border-radius: var(--r-control);
+  overflow: hidden;
+}
+
+.map3d-webgl-root .maplibregl-ctrl-group button {
+  background-color: var(--chrome);
+  border-color: var(--line);
+}
+
+.map3d-webgl-root .maplibregl-ctrl-group button span {
+  filter: invert(1) brightness(0.9);
+}
+
+/* 3D Altitude-Lifted Commercial Airliner Stems */
 .ac3d-wrap {
   position: relative;
-  width: 24px;
+  width: 30px;
   display: flex;
   flex-direction: column;
   align-items: center;
   pointer-events: auto;
+  cursor: pointer;
 }
 
 .ac3d-plane {
@@ -1507,7 +1568,7 @@ select {
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.8));
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85));
 }
 
 .ac3d-stem {
@@ -1524,34 +1585,34 @@ select {
   position: absolute;
   bottom: 1px;
   left: 50%;
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   transform: translateX(-50%);
-  opacity: 0.65;
+  opacity: 0.7;
   pointer-events: none;
 }
 
 .ac3d-tag {
   position: absolute;
-  top: -12px;
+  top: -8px;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 9.5px;
   line-height: 1;
-  color: #b4bac4;
-  background: rgba(15, 15, 16, 0.85);
-  border: 1px solid rgba(141, 153, 168, 0.35);
-  padding: 2px 4px;
-  border-radius: 3px;
+  color: #cbd5e1;
+  background: rgba(9, 11, 14, 0.88);
+  border: 1px solid rgba(141, 153, 168, 0.32);
+  padding: 2px 5px;
+  border-radius: 4px;
   pointer-events: none;
 }
 
 .ac3d-tag.degraded {
   color: var(--accent);
-  border-color: rgba(224, 159, 62, 0.55);
+  border-color: rgba(240, 165, 51, 0.55);
   font-weight: 500;
 }
 
@@ -3678,8 +3739,313 @@ select {
   }
 }
 
+/* ==========================================================================
+   3D Hero Airspace Diorama, 3D RF Spectrum Waterfall & 3D Android Hardware Card
+   ========================================================================== */
+
+.hero-3d-shell {
+  background-color: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-3d-stage {
+  position: relative;
+  width: 100%;
+  height: 416px;
+  background-color: var(--chrome);
+  overflow: hidden;
+}
+
+.hero-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.hero-3d-canvas:active {
+  cursor: grabbing;
+}
+
+.hero-3d-overlay-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hero-3d-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  background-color: rgba(9, 11, 14, 0.88);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+}
+
+.hero-3d-switcher .segmented-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.hero-3d-reset {
+  pointer-events: auto;
+  height: 30px;
+  background-color: rgba(9, 11, 14, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+.hero-3d-overlay-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hero-3d-overlay-bottom > * {
+  pointer-events: auto;
+}
+
+.hero-3d-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: 11px;
+  color: var(--fg-secondary);
+  background-color: rgba(9, 11, 14, 0.84);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tag);
+}
+
+/* 3D RF Spectrum Waterfall + Live Scatter Matrix Duo */
+.physics-visual-duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+
+.spectrum-3d-wrap {
+  position: relative;
+  min-height: 280px;
+  background-color: var(--chrome);
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.spectrum-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+}
+
+.physics-matrix-panel {
+  background-color: var(--surface);
+  min-width: 0;
+}
+
+/* 3D Perspective Real Android Hardware Showcase */
+.hardware-3d-band {
+  margin-top: 28px;
+  padding: 28px 32px;
+  background-color: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 32px;
+}
+
+.hardware-3d-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+
+.hardware-3d-lede {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--fg-secondary);
+}
+
+.hardware-3d-lede code {
+  font-size: 12.5px;
+  color: var(--fg);
+  background-color: var(--chrome);
+  border: 1px solid var(--line);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.hardware-3d-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hardware-3d-stage {
+  perspective: 1050px;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.hardware-3d-device {
+  width: 100%;
+  max-width: 340px;
+  background: linear-gradient(160deg, #161c25 0%, #0b0e13 100%);
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  padding: 16px 18px 18px;
+  box-shadow:
+    -18px 22px 44px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(242, 245, 249, 0.08);
+  transform: rotateY(-12deg) rotateX(7deg);
+  transition: transform 360ms var(--ease);
+}
+
+@media (hover: hover) {
+  .hardware-3d-stage:hover .hardware-3d-device {
+    transform: rotateY(-3deg) rotateX(2deg) translateY(-2px);
+  }
+}
+
+.hw3d-notch {
+  width: 64px;
+  height: 5px;
+  border-radius: 99px;
+  background-color: var(--raised);
+  margin: 0 auto 14px;
+}
+
+.hw3d-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hw3d-app {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.hw3d-sub {
+  font-size: 11px;
+  color: var(--fg-muted);
+  margin-top: 2px;
+}
+
+.hw3d-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.hw3d-cell {
+  background-color: rgba(9, 11, 14, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hw3d-lbl {
+  font-size: 10px;
+  color: var(--fg-muted);
+}
+
+.hw3d-val {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.hw3d-constellations {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--fg-secondary);
+}
+
+@media (max-width: 1020px) {
+  .physics-visual-duo,
+  .hardware-3d-band {
+    grid-template-columns: 1fr;
+  }
+
+  .spectrum-3d-wrap {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .hardware-3d-device {
+    transform: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .hero-3d-stage {
+    height: 340px;
+  }
+
+  .hero-3d-overlay-top {
+    flex-wrap: wrap;
+  }
+
+  .hardware-3d-band {
+    padding: 20px;
+  }
+
+  .map3d-controls-pill {
+    bottom: 62px;
+    max-width: calc(100% - 24px);
+    overflow-x: auto;
+  }
+}
+
 /* Accessibility: Honor prefers-reduced-motion across all surfaces (better-accessibility) */
 @media (prefers-reduced-motion: reduce) {
+  .hardware-3d-device {
+    transform: none !important;
+  }
+
   *,
   *::before,
   *::after {
