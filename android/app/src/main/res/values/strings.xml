@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Jammap Sensor</string>
     <string name="app_subtitle">Passive raw GNSS interference collector</string>
-    <string name="default_server_url">https://jammap.vercel.app</string>
+    <string name="default_server_url">https://jammap-silk.vercel.app</string>
     <string name="label_server_url">Server URL</string>
     <string name="label_device_id">Device ID</string>
     <string name="btn_start_sensor">Start raw GNSS sensor</string>

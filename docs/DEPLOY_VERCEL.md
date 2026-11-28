@@ -16,7 +16,7 @@ JAMMAP is pre-configured for **one-project full-stack deployment on Vercel**:
    - **Build Command:** `cd frontend && npm install && npm run build` (auto-read from `vercel.json`)
    - **Output Directory:** `frontend/dist` (auto-read from `vercel.json`)
 4. Click **Deploy**.
-5. Once live (e.g. `https://jammap.vercel.app`), open `/live` and click **Connect phone** — the QR code automatically uses your live HTTPS Vercel domain so any judge's phone on 5G or Wi-Fi can scan it immediately with live browser GPS!
+5. Once live (e.g. `https://jammap-silk.vercel.app`), open `/live` and click **Connect phone** — the QR code automatically uses your live HTTPS Vercel domain so any judge's phone on 5G or Wi-Fi can scan it immediately with live browser GPS!
 
 ---
 

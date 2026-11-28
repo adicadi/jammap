@@ -19,7 +19,7 @@ Unlike a mobile web browser (which can only access coarse latitude/longitude), *
 4. **Offline Store-and-Forward Queue (`OfflineQueue.kt`):**
    - Includes an **Offline store-and-forward mode** toggle that buffers telemetry locally in persistent JSON-lines storage (`offline_telemetry.jsonl`) during comms blackouts or contested RF operation, and flushes in one burst to `POST /api/sync-batch` on command.
 5. **Dark Graphite + Signal Amber Instrument UI:**
-   - Pre-configured with default Server URL (`https://jammap.vercel.app`, editable to any local LAN IP like `http://192.168.1.118:8000`), live classification badge returned by the backend, satellite/constellation telemetry, and queued offline packet counter.
+   - Pre-configured with default Server URL (`https://jammap-silk.vercel.app`, editable to any local LAN IP like `http://192.168.1.118:8000`), live classification badge returned by the backend, satellite/constellation telemetry, and queued offline packet counter.
 
 ---
 
@@ -33,4 +33,4 @@ adb install -r /Users/adicadi/Aditya/Projects/jammap/android/releases/jammap-col
 ### Option 2 — Direct File Transfer (AirDrop / Drive / GitHub Download)
 1. Download `jammap-collector-v1.0.0.apk` onto your Android phone.
 2. Tap the file and allow **"Install unknown apps"** when prompted.
-3. Open **Jammap Sensor**, grant **Precise Location (`ACCESS_FINE_LOCATION`)**, enter your Server URL (defaults to `https://jammap.vercel.app`, or your local Mac IP `http://<LAN_IP>:8000` when running `./scripts/run_dev.sh`), and tap **Start raw GNSS sensor**.
+3. Open **Jammap Sensor**, grant **Precise Location (`ACCESS_FINE_LOCATION`)**, enter your Server URL (defaults to `https://jammap-silk.vercel.app`, or your local Mac IP `http://<LAN_IP>:8000` when running `./scripts/run_dev.sh`), and tap **Start raw GNSS sensor**.

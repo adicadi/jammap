@@ -33,7 +33,7 @@ SECTOR_QUERY: Dict[ScenarioName, Tuple[float, float, int]] = {
 
 CACHE_TTL_SEC = 18.0
 MAX_AIRCRAFT_PER_SECTOR = 65
-USER_AGENT = "JAMMAP-EW/1.0 (+https://jammap.vercel.app)"
+USER_AGENT = "JAMMAP-EW/1.0 (+https://jammap-silk.vercel.app)"
 
 
 @dataclass
