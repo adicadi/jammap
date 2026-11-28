@@ -55,7 +55,9 @@ export const SensorPwa: React.FC = () => {
   const [deviceId, setDeviceId] = useState<string>(getOrCreateDeviceId);
   const [deviceType, setDeviceType] = useState<DeviceType>('mobile_pwa');
   const [stealthMode, setStealthMode] = useState<boolean>(false);
-  const [autoStream, setAutoStream] = useState<boolean>(false);
+  const [autoStream, setAutoStream] = useState<boolean>(true);
+  const [activePreset, setActivePreset] = useState<SimPreset>('normal');
+  const [packetsSent, setPacketsSent] = useState<number>(0);
 
   const [gpsStatus, setGpsStatus] = useState<'acquiring' | 'locked' | 'fallback'>('acquiring');
   const [coords, setCoords] = useState<{
@@ -80,7 +82,6 @@ export const SensorPwa: React.FC = () => {
   const [imuSpeedMps, setImuSpeedMps] = useState<number>(0.4);
 
   const [queue, setQueue] = useState<TelemetryIn[]>(loadQueue);
-  const [sending, setSending] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
   const [uploadingCsv, setUploadingCsv] = useState<boolean>(false);
   const [lastRecord, setLastRecord] = useState<TelemetryRecord | null>(null);
@@ -90,6 +91,10 @@ export const SensorPwa: React.FC = () => {
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inFlightRef = useRef<boolean>(false);
+  const activePresetRef = useRef<SimPreset>('normal');
+  activePresetRef.current = activePreset;
+  const initialSentRef = useRef<boolean>(false);
 
   useEffect(() => {
     try {
@@ -327,46 +332,108 @@ export const SensorPwa: React.FC = () => {
     }
   };
 
-  const dispatchTelemetry = async (preset: SimPreset) => {
+  const dispatchTelemetry = async (preset: SimPreset, opts?: { isHeartbeat?: boolean }) => {
+    const isHeartbeat = Boolean(opts?.isHeartbeat);
+    if (!isHeartbeat) {
+      activePresetRef.current = preset;
+      setActivePreset(preset);
+    }
+
     const payload = buildPayload(preset);
 
     if (stealthMode) {
       setQueue((prev) => [...prev, payload]);
-      setStatusBanner({
-        tone: 'info',
-        text: `Buffered ${preset} packet offline. Stealth mode is active.`,
-      });
+      if (!isHeartbeat) {
+        setStatusBanner({
+          tone: 'info',
+          text: `Buffered ${preset} packet offline. Stealth mode is active.`,
+        });
+      }
       return;
     }
 
-    setSending(true);
+    if (isHeartbeat && inFlightRef.current) return;
+    inFlightRef.current = true;
+
     try {
       const rec = await postTelemetry(payload);
       setLastRecord(rec);
-      setStatusBanner({
-        tone: 'ok',
-        text: `Sent ${preset} sample. Classified as ${CLASSIFICATION_LABEL[rec.classification]} (${formatPercent(rec.confidence)}).`,
-      });
+      setPacketsSent((n) => n + 1);
+      if (!isHeartbeat) {
+        setStatusBanner({
+          tone: 'ok',
+          text: `Active mode: ${CLASSIFICATION_LABEL[rec.classification]} (${formatPercent(rec.confidence)}) — streaming keepalive every 2.5s.`,
+        });
+      }
     } catch (err: unknown) {
-      setQueue((prev) => [...prev, { ...payload, delivery_mode: 'store_forward' }]);
-      setStatusBanner({
-        tone: 'err',
-        text: `Link disrupted (${err instanceof Error ? err.message : 'offline'}). Buffered to store-and-forward queue.`,
-      });
+      if (!isHeartbeat) {
+        setQueue((prev) => [...prev, { ...payload, delivery_mode: 'store_forward' }]);
+        setStatusBanner({
+          tone: 'err',
+          text: `Link disrupted (${err instanceof Error ? err.message : 'offline'}). Buffered to store-and-forward queue.`,
+        });
+      }
     } finally {
-      setSending(false);
+      inFlightRef.current = false;
     }
   };
 
-  // Optional 5s live heartbeat
+  // Auto-register phone on live map as soon as GPS locks or fallback activates
   useEffect(() => {
-    if (!autoStream) return;
+    if (!autoStream || stealthMode || initialSentRef.current) return;
+    if (gpsStatus === 'acquiring') return;
+    initialSentRef.current = true;
+    void dispatchTelemetry(activePresetRef.current, { isHeartbeat: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gpsStatus, autoStream, stealthMode]);
+
+  // Continuous 2.5s keepalive of the currently selected RF preset (never reverts jamming/spoofing to normal)
+  useEffect(() => {
+    if (!autoStream || stealthMode) return;
     const id = window.setInterval(() => {
-      void dispatchTelemetry('normal');
-    }, 5000);
+      void dispatchTelemetry(activePresetRef.current, { isHeartbeat: true });
+    }, 2500);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStream, stealthMode, deviceId, deviceType, coords.lat, coords.lon]);
+  }, [autoStream, stealthMode, deviceId, deviceType, coords.lat, coords.lon, activePreset]);
+
+  // Keep phone screen awake while live streaming & immediately resend when returning to tab / regaining network
+  useEffect(() => {
+    if (!autoStream || stealthMode) return;
+    let wakeLock: { release?: () => Promise<void> } | null = null;
+    const navWithWake = navigator as Navigator & {
+      wakeLock?: { request: (type: 'screen') => Promise<{ release?: () => Promise<void> }> };
+    };
+
+    const requestWake = async () => {
+      try {
+        if (navWithWake.wakeLock) {
+          wakeLock = await navWithWake.wakeLock.request('screen');
+        }
+      } catch {
+        // WakeLock optional on unsupported browsers
+      }
+    };
+    void requestWake();
+
+    const onVisibleOrOnline = () => {
+      if (document.visibilityState === 'visible') {
+        void requestWake();
+        void dispatchTelemetry(activePresetRef.current, { isHeartbeat: true });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibleOrOnline);
+    window.addEventListener('online', onVisibleOrOnline);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibleOrOnline);
+      window.removeEventListener('online', onVisibleOrOnline);
+      if (wakeLock?.release) {
+        void wakeLock.release().catch(() => {});
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStream, stealthMode]);
 
   const handleBurstSync = async () => {
     if (queue.length === 0 || syncing) return;
@@ -570,7 +637,9 @@ export const SensorPwa: React.FC = () => {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Activity size={16} strokeWidth={1.5} className="icon-muted" />
-              <span style={{ fontSize: 14, color: 'var(--fg)' }}>Auto heartbeat (5s)</span>
+              <span style={{ fontSize: 14, color: 'var(--fg)' }}>
+                Live keepalive (2.5s{packetsSent > 0 ? ` · ${packetsSent} sent` : ''})
+              </span>
             </div>
             <button
               type="button"
@@ -653,12 +722,12 @@ export const SensorPwa: React.FC = () => {
             <button
               type="button"
               className="pwa-sim-btn"
-              disabled={sending}
+              style={activePreset === 'normal' ? { borderColor: 'var(--nominal)' } : undefined}
               onClick={() => dispatchTelemetry('normal')}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500, fontSize: 14 }}>
                 <ShieldCheck size={16} strokeWidth={1.5} className="icon-muted" />
-                <span>Normal</span>
+                <span>Normal{activePreset === 'normal' ? ' · Active' : ''}</span>
               </div>
               <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
                 C/N0 39 dB-Hz · AGC 0 dB
@@ -668,12 +737,12 @@ export const SensorPwa: React.FC = () => {
             <button
               type="button"
               className="pwa-sim-btn"
-              disabled={sending}
+              style={activePreset === 'multipath' ? { borderColor: 'var(--fg-secondary)' } : undefined}
               onClick={() => dispatchTelemetry('multipath')}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500, fontSize: 14 }}>
                 <Building2 size={16} strokeWidth={1.5} className="icon-muted" />
-                <span>Multipath</span>
+                <span>Multipath{activePreset === 'multipath' ? ' · Active' : ''}</span>
               </div>
               <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
                 Low C/N0 · Flat AGC
@@ -683,7 +752,7 @@ export const SensorPwa: React.FC = () => {
             <button
               type="button"
               className="pwa-sim-btn"
-              disabled={sending}
+              style={activePreset === 'jamming' ? { borderColor: 'var(--jamming)' } : undefined}
               onClick={() => dispatchTelemetry('jamming')}
             >
               <div
@@ -697,7 +766,7 @@ export const SensorPwa: React.FC = () => {
                 }}
               >
                 <Radio size={16} strokeWidth={1.5} />
-                <span>Jamming</span>
+                <span>Jamming{activePreset === 'jamming' ? ' · Active' : ''}</span>
               </div>
               <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
                 AGC −8.8 dB · C/N0 16 dB-Hz
@@ -707,7 +776,7 @@ export const SensorPwa: React.FC = () => {
             <button
               type="button"
               className="pwa-sim-btn"
-              disabled={sending}
+              style={activePreset === 'spoofing' ? { borderColor: 'var(--spoofing)' } : undefined}
               onClick={() => dispatchTelemetry('spoofing')}
             >
               <div
@@ -721,7 +790,7 @@ export const SensorPwa: React.FC = () => {
                 }}
               >
                 <ShieldAlert size={16} strokeWidth={1.5} />
-                <span>Spoofing</span>
+                <span>Spoofing{activePreset === 'spoofing' ? ' · Active' : ''}</span>
               </div>
               <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
                 C/N0 44 dB-Hz · Clock jump
