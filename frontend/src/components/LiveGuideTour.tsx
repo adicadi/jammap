@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Compass, X } from 'lucide-react';
 
 export const LIVE_GUIDE_STORAGE_KEY = 'jammap_live_guide_seen_v1';
@@ -26,7 +26,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: 'layers',
     title: 'Map layers and ADS-B comparator',
-    body: 'Press B or use the top-left comparator to flip between Aircraft ADS-B only and the Jammap ground layer. Here you can also filter to Real phones only, toggle CEP circles, or switch between Chart and Satellite.',
+    body: 'Press B or use the top-left comparator to flip between Aircraft ADS-B only and the Jammap ground layer. Here you can also filter to Real phones only, toggle CEP circles, switch Chart/Satellite, or tilt into 3D view (T).',
     tip: 'Press B in Baltic and Kaliningrad to watch two hidden coastal emitters snap into view.',
   },
   {
@@ -76,6 +76,12 @@ interface LiveGuideTourProps {
 export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) => {
   const [stepIdx, setStepIdx] = useState(0);
   const [rect, setRect] = useState<TargetRect | null>(null);
+  const [cardHeight, setCardHeight] = useState(348);
+  const [viewport, setViewport] = useState(() => ({
+    vw: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    vh: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
+  const cardRef = useRef<HTMLDivElement | null>(null);
 
   const step = TOUR_STEPS[stepIdx] || TOUR_STEPS[0];
 
@@ -96,6 +102,13 @@ export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) =
 
   const measureTarget = useCallback(() => {
     if (!open) return;
+    if (typeof window !== 'undefined') {
+      setViewport((prev) =>
+        prev.vw === window.innerWidth && prev.vh === window.innerHeight
+          ? prev
+          : { vw: window.innerWidth, vh: window.innerHeight }
+      );
+    }
     const el = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
     if (!el) {
       setRect(null);
@@ -128,6 +141,22 @@ export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) =
     };
   }, [open, measureTarget]);
 
+  useLayoutEffect(() => {
+    if (!open || !cardRef.current) return;
+    const updateCardHeight = () => {
+      if (!cardRef.current) return;
+      const h = Math.ceil(cardRef.current.getBoundingClientRect().height);
+      if (h > 0) {
+        setCardHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev));
+      }
+    };
+    updateCardHeight();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(updateCardHeight);
+    ro.observe(cardRef.current);
+    return () => ro.disconnect();
+  }, [open, stepIdx, viewport.vw, viewport.vh]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -151,46 +180,60 @@ export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) =
 
   if (!open) return null;
 
-  // Compute non-overlapping viewport-safe card position
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+  // Compute non-overlapping viewport-safe card position using measured height
+  const { vw, vh } = viewport;
+  const edgePad = 16;
+  const gap = 14;
   const isCompactMobile = vw <= 720;
-  const cardW = isCompactMobile ? vw - 24 : Math.min(384, vw - 32);
-  const approxCardH = 264;
-  let cardTop = Math.round((vh - approxCardH) / 2);
+  const cardW = isCompactMobile ? vw - 24 : Math.min(384, vw - edgePad * 2);
+  const effectiveCardH = Math.min(cardHeight, Math.max(180, vh - edgePad * 2));
+  let cardTop = Math.round((vh - effectiveCardH) / 2);
   let cardLeft = Math.round((vw - cardW) / 2);
 
   if (isCompactMobile) {
     cardLeft = 12;
-    cardTop = Math.max(68, vh - approxCardH - 16);
+    cardTop = Math.max(edgePad, vh - effectiveCardH - edgePad);
   } else if (rect) {
-    const spaceBelow = vh - (rect.top + rect.height) - 16;
-    const spaceAbove = rect.top - 16;
-    const spaceLeft = rect.left - 16;
-    const spaceRight = vw - (rect.left + rect.width) - 16;
+    const spaceBelow = vh - (rect.top + rect.height) - edgePad;
+    const spaceAbove = rect.top - edgePad;
+    const spaceLeft = rect.left - edgePad;
+    const spaceRight = vw - (rect.left + rect.width) - edgePad;
 
     if (rect.width > vw * 0.55) {
-      // Wide bar (KPI strip): place below centered
-      cardTop = Math.min(vh - approxCardH - 16, rect.top + rect.height + 16);
-      cardLeft = Math.max(16, Math.min(vw - cardW - 16, Math.round((vw - cardW) / 2)));
-    } else if (rect.height > vh * 0.5 && spaceLeft >= cardW + 16) {
-      // Tall right rail: place to its left
-      cardLeft = Math.max(16, rect.left - cardW - 16);
-      cardTop = Math.max(72, Math.min(vh - approxCardH - 16, rect.top + 32));
-    } else if (spaceBelow >= approxCardH) {
-      cardTop = rect.top + rect.height + 12;
-      cardLeft = Math.max(16, Math.min(vw - cardW - 16, rect.left));
-    } else if (spaceLeft >= cardW + 16) {
-      cardLeft = Math.max(16, rect.left - cardW - 16);
-      cardTop = Math.max(64, Math.min(vh - approxCardH - 16, rect.top));
-    } else if (spaceRight >= cardW + 16) {
-      cardLeft = Math.min(vw - cardW - 16, rect.left + rect.width + 16);
-      cardTop = Math.max(64, Math.min(vh - approxCardH - 16, rect.top));
-    } else if (spaceAbove >= approxCardH) {
-      cardTop = Math.max(16, rect.top - approxCardH - 12);
-      cardLeft = Math.max(16, Math.min(vw - cardW - 16, rect.left));
+      // Wide bar (KPI strip): place below centered, or above if tight
+      if (spaceBelow >= effectiveCardH + gap) {
+        cardTop = rect.top + rect.height + gap;
+      } else if (spaceAbove >= effectiveCardH + gap) {
+        cardTop = rect.top - effectiveCardH - gap;
+      } else {
+        cardTop = vh - effectiveCardH - edgePad;
+      }
+      cardLeft = Math.round((vw - cardW) / 2);
+    } else if (rect.height > vh * 0.42 && spaceLeft >= cardW + gap) {
+      // Tall panel on the right (right rail or tall Map layers): place to its left
+      cardLeft = rect.left - cardW - gap;
+      cardTop = rect.top;
+    } else if (spaceBelow >= effectiveCardH + gap) {
+      cardTop = rect.top + rect.height + gap;
+      cardLeft = rect.left;
+    } else if (spaceLeft >= cardW + gap) {
+      cardLeft = rect.left - cardW - gap;
+      cardTop = rect.top;
+    } else if (spaceRight >= cardW + gap) {
+      cardLeft = rect.left + rect.width + gap;
+      cardTop = rect.top;
+    } else if (spaceAbove >= effectiveCardH + gap) {
+      cardTop = rect.top - effectiveCardH - gap;
+      cardLeft = rect.left;
     }
   }
+
+  // Strictly clamp inside viewport so header and Skip/Back/Next footer never clip
+  const minLeft = isCompactMobile ? 12 : edgePad;
+  const maxLeft = Math.max(minLeft, vw - cardW - minLeft);
+  const maxTop = Math.max(edgePad, vh - effectiveCardH - edgePad);
+  cardLeft = Math.max(minLeft, Math.min(maxLeft, Math.round(cardLeft)));
+  cardTop = Math.max(edgePad, Math.min(maxTop, Math.round(cardTop)));
 
   const isFirst = stepIdx === 0;
   const isLast = stepIdx === TOUR_STEPS.length - 1;
@@ -236,6 +279,7 @@ export const LiveGuideTour: React.FC<LiveGuideTourProps> = ({ open, onClose }) =
       )}
 
       <div
+        ref={cardRef}
         className="tour-card"
         style={{
           top: cardTop,

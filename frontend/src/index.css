@@ -2331,6 +2331,7 @@ select {
 
 .tour-card {
   position: fixed;
+  max-height: calc(100dvh - 32px);
   background-color: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-card);
@@ -2341,6 +2342,7 @@ select {
 }
 
 .tour-card-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2363,6 +2365,8 @@ select {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .tour-card-title {
@@ -2391,6 +2395,7 @@ select {
 }
 
 .tour-card-foot {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
