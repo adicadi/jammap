@@ -1,6 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Compass, Download, QrCode, Radio, ShieldAlert } from 'lucide-react';
-import type { ScenarioName, SensorNode, TacticalState } from '../types';
+import {
+  Activity,
+  Anchor,
+  ArrowRight,
+  Check,
+  Compass,
+  Cpu,
+  Download,
+  Minus,
+  Plane,
+  QrCode,
+  Radio,
+  Shield,
+  ShieldAlert,
+  Smartphone,
+  Truck,
+} from 'lucide-react';
+import type { Classification, ScenarioName, SensorNode, TacticalState } from '../types';
 import type { AppRoute } from './SiteHeader';
 import {
   CLASSIFICATION_LABEL,
@@ -23,45 +39,183 @@ interface OverviewPageProps {
   onStartGuide: () => void;
 }
 
-const RF_SPEC_ROWS: Array<{
-  regime: string;
+interface RegimeDemo {
+  id: Classification;
+  label: string;
   dotColor: string;
-  agc: string;
-  cn0: string;
+  agcValue: string;
+  agcPct: number;
+  cn0Value: string;
+  cn0Pct: number;
   crosscheck: string;
   action: string;
+  verdict: string;
+  explanation: string;
+  cotTag: string;
+}
+
+const REGIME_DEMOS: RegimeDemo[] = [
+  {
+    id: 'jamming',
+    label: 'Barrage jamming',
+    dotColor: DATA_PALETTE.jamming,
+    agcValue: '−8.4 dB',
+    agcPct: 86,
+    cn0Value: '17.2 dB-Hz',
+    cn0Pct: 24,
+    crosscheck: 'All GNSS bands compressed · corroborated across nearby nodes',
+    action: 'Triangulate CEP + emit ATAK CoT',
+    verdict: 'Hostile RF noise floor elevated — geolocating emitter',
+    explanation:
+      'High-power broadband interference forces the Android RF front-end AGC to compress sharply while collapsing C/N0 across GPS, Galileo, and GLONASS simultaneously. Spatial clustering pins the emitter centroid and CEP within seconds.',
+    cotTag: 'a-h-G-E-X-J · Hostile Jammer',
+  },
+  {
+    id: 'spoofing',
+    label: 'GNSS spoofing',
+    dotColor: DATA_PALETTE.spoofing,
+    agcValue: '+0.4 dB',
+    agcPct: 18,
+    cn0Value: '43.6 dB-Hz',
+    cn0Pct: 88,
+    crosscheck: 'Clock bias jump +1,420 ns · IMU / GPS velocity split',
+    action: 'Flag spoofing + emit ATAK CoT',
+    verdict: 'Synthetic signal injection detected — position fix untrusted',
+    explanation:
+      'A counterfeit transmitter broadcasts unnaturally strong, uniform signals that leave hardware AGC flat or elevated. Jammap catches it via nanosecond receiver clock jumps, IMU speed disagreement, and GPS/Galileo divergence.',
+    cotTag: 'a-h-G-E-X-S · Hostile Spoofer',
+  },
+  {
+    id: 'multipath',
+    label: 'Urban multipath',
+    dotColor: DATA_PALETTE.multipath,
+    agcValue: '−0.4 dB',
+    agcPct: 14,
+    cn0Value: '21.0 dB-Hz',
+    cn0Pct: 34,
+    crosscheck: 'Flat AGC baseline · isolated single receiver only',
+    action: 'Filtered locally — zero false alert',
+    verdict: 'Building shadow / tunnel attenuation — suppressed automatically',
+    explanation:
+      'Concrete garages, bridges, and urban canyons weaken satellite C/N0 without raising the RF noise floor, so hardware AGC stays flat. Comparing C/N0 against per-device AGC eliminates false jamming alarms.',
+    cotTag: 'Suppressed · Not forwarded to C2',
+  },
+  {
+    id: 'normal',
+    label: 'Nominal clear sky',
+    dotColor: DATA_PALETTE.nominal,
+    agcValue: '−0.2 dB',
+    agcPct: 10,
+    cn0Value: '39.4 dB-Hz',
+    cn0Pct: 78,
+    crosscheck: 'Multi-constellation lock · 13 satellites · IMU aligned',
+    action: 'Update clear-sky device baseline',
+    verdict: 'Healthy RF spectrum — calibrating per-handset AGC baseline',
+    explanation:
+      'Clean sky reception updates each handset’s rolling clear-sky AGC and C/N0 reference so every Android chipset self-calibrates before entering a contested corridor.',
+    cotTag: 'Nominal · Baseline telemetry',
+  },
+];
+
+const PIPELINE_CARDS = [
+  {
+    step: '01',
+    icon: Plane,
+    title: 'Live ADS-B air layer',
+    tag: 'Zero cold-start',
+    body: 'Streams real-time commercial flights from adsb.lol and adsb.fi right now, flagging NIC < 7 and NACp < 8 integrity drops across the Baltic, Black Sea, and Central Europe.',
+    detail: 'Requires ≥ 2 corroborated aircraft before drawing a live zone',
+  },
+  {
+    step: '02',
+    icon: Smartphone,
+    title: 'Android raw RF SDK',
+    tag: 'Surface truth',
+    body: 'Lightweight Kotlin collector reads Android GnssMeasurements hardware AGC, per-constellation C/N0, clock drift, and IMU velocity — with offline store-and-forward for comms-denied zones.',
+    detail: 'Compiled Android APK + real GNSSLogger CSV ingestion',
+  },
+  {
+    step: '03',
+    icon: Cpu,
+    title: '4-regime physics & CEP',
+    tag: 'Sub-2s engine',
+    body: 'Separates barrage jamming, spoofing, and urban multipath in real time, then clusters corroborated nodes via Haversine DBSCAN and severity-weighted gradient refinement.',
+    detail: 'Outputs estimated lat/lon, CEP radius, ERP, and bearing lines',
+  },
+  {
+    step: '04',
+    icon: Activity,
+    title: '3D C2 map & ATAK CoT',
+    tag: 'NATO ready',
+    body: 'Displays live aircraft on altitude stems above surface emitters in 2D or 3D perspective, with one-click MIL-STD-2525 Cursor-on-Target (.cot XML) and GeoJSON export.',
+    detail: 'WebSocket live feed · drops directly into TAK / C2',
+  },
+];
+
+const DEPLOYMENT_SECTORS = [
+  {
+    icon: Anchor,
+    title: 'Baltic maritime & ferries',
+    body: 'Bridge tablets on commercial ferries, cargo vessels, and port pilot boats crossing Kaliningrad and Gulf of Finland jamming zones daily.',
+  },
+  {
+    icon: Truck,
+    title: 'Cross-border logistics fleets',
+    body: 'Existing Android ELD and telematics hardware on freight trucks running Polish, Lithuanian, and Finnish corridors — zero new consumer app installs.',
+  },
+  {
+    icon: Shield,
+    title: 'Border patrol & infrastructure',
+    body: 'Fixed and mobile rugged Android terminals guarding energy grids, ports, and border crossings with persistent clear-sky RF baselines.',
+  },
+  {
+    icon: Radio,
+    title: 'UAS ground control & defense C2',
+    body: 'Offline store-and-forward logging on drone ground control tablets and vehicles that sync jamming heatmaps only after returning to safe comms.',
+  },
+];
+
+const COMPARISON_ROWS: Array<{
+  capability: string;
+  publicAdsb: string;
+  jammap: string;
+  publicStatus: 'partial' | 'no';
 }> = [
   {
-    regime: 'Nominal',
-    dotColor: DATA_PALETTE.nominal,
-    agc: '0.0 to −1.5 dB',
-    cn0: '32 to 44 dB-Hz',
-    crosscheck: 'Multi-constellation lock',
-    action: 'Baseline update',
+    capability: 'Alert latency',
+    publicAdsb: '1 to 24 hour aggregated hex grids',
+    jammap: 'Sub-2-second live WebSocket pipeline',
+    publicStatus: 'partial',
   },
   {
-    regime: 'Urban multipath',
-    dotColor: DATA_PALETTE.multipath,
-    agc: 'Flat (> −2.0 dB)',
-    cn0: '< 26 dB-Hz',
-    crosscheck: 'Single receiver only',
-    action: 'Filtered locally',
+    capability: 'Low-altitude & coastal jammers',
+    publicAdsb: 'Blind below ~10,000 ft radio horizon',
+    jammap: 'Detected at road, port, and sea level',
+    publicStatus: 'no',
   },
   {
-    regime: 'Barrage jamming',
-    dotColor: DATA_PALETTE.jamming,
-    agc: '≤ −3.5 dB',
-    cn0: '< 26 dB-Hz',
-    crosscheck: 'All bands + cluster',
-    action: 'Triangulate CEP',
+    capability: 'Jamming vs. spoofing vs. multipath',
+    publicAdsb: 'Coarse NIC/NACp flag only (no raw RF)',
+    jammap: '4-regime classifier (AGC + C/N0 + clock/IMU)',
+    publicStatus: 'no',
   },
   {
-    regime: 'Spoofing',
-    dotColor: DATA_PALETTE.spoofing,
-    agc: 'Flat or elevated',
-    cn0: '> 34 dB-Hz uniform',
-    crosscheck: 'Clock ≥ 500 ns or IMU',
-    action: 'Flag + CoT alert',
+    capability: 'Emitter geolocation & CEP radius',
+    publicAdsb: 'Broad affected region only',
+    jammap: 'Estimated lat/lon, CEP ring, ERP & bearing lines',
+    publicStatus: 'no',
+  },
+  {
+    capability: 'Zero cold-start coverage',
+    publicAdsb: 'Uses existing commercial ADS-B flights',
+    jammap: 'Ingests live adsb.lol flights + adds ground SDK',
+    publicStatus: 'partial',
+  },
+  {
+    capability: 'Tactical C2 interoperability',
+    publicAdsb: 'Web map visualization only',
+    jammap: 'MIL-STD-2525 ATAK CoT XML & GeoJSON export',
+    publicStatus: 'no',
   },
 ];
 
@@ -102,7 +256,7 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
   return (
     <div className="rf-matrix-block">
       <div className="rf-matrix-head">
-        <div className="rf-matrix-title">RF signal diagnostic matrix (C/N0 vs. AGC)</div>
+        <div className="rf-matrix-title">Live RF diagnostic matrix (C/N0 vs. hardware AGC)</div>
         <div className="rf-matrix-legend" aria-label="Classification legend">
           <span className="rf-legend-item">
             <span className="rf-legend-dot" style={{ background: p.nominal }} />
@@ -129,14 +283,13 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
         role="img"
         aria-label="Live scatter plot of reporting sensor nodes by AGC delta and mean C/N0 across four physical interference regimes"
       >
-        {/* Subtle physical regime zone fills */}
         <rect
           x={pad.left}
           y={yLow}
           width={xSplit - pad.left}
           height={pad.top + plotH - yLow}
           fill={p.jamming}
-          fillOpacity="0.06"
+          fillOpacity="0.07"
         />
         <rect
           x={xSplit}
@@ -144,10 +297,9 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           width={pad.left + plotW - xSplit}
           height={ySpoof - pad.top}
           fill={p.spoofing}
-          fillOpacity="0.05"
+          fillOpacity="0.06"
         />
 
-        {/* Horizontal graticule lines */}
         {[15, 20, 30, 40, 45].map((v) => (
           <line
             key={`hy-${v}`}
@@ -160,7 +312,6 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           />
         ))}
 
-        {/* Vertical graticule lines */}
         {[-10, -8, -6, -2, 0].map((v) => (
           <line
             key={`vx-${v}`}
@@ -173,7 +324,6 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           />
         ))}
 
-        {/* Physical classification thresholds */}
         <line
           x1={xSplit}
           y1={pad.top}
@@ -205,7 +355,6 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           strokeWidth="1"
         />
 
-        {/* Regime quadrant annotations */}
         <text
           x={pad.left + 10}
           y={pad.top + plotH - 10}
@@ -248,7 +397,6 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           Spoofing (+ clock / IMU split)
         </text>
 
-        {/* Live reporting nodes from /api/state */}
         {nodes.map((node) => {
           const hasAgc = node.agc_delta_db != null && Number.isFinite(node.agc_delta_db);
           const agcVal = hasAgc ? (node.agc_delta_db as number) : -0.4;
@@ -303,7 +451,6 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           </text>
         )}
 
-        {/* Plot border */}
         <rect
           x={pad.left}
           y={pad.top}
@@ -314,7 +461,6 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           strokeWidth="1"
         />
 
-        {/* Y-axis ticks & label */}
         {[10, 20, 30, 40, 50].map((v) => (
           <text
             key={`yt-${v}`}
@@ -340,7 +486,6 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
           C/N0 (dB-Hz)
         </text>
 
-        {/* X-axis ticks & label */}
         {[-12, -8, -3.5, 0, 2].map((v) => (
           <text
             key={`xt-${v}`}
@@ -369,6 +514,147 @@ const LiveRfMatrixPlot: React.FC<{ nodes: SensorNode[] }> = ({ nodes }) => {
   );
 };
 
+const InteractiveBlindspotDiagram: React.FC<{ mode: 'adsb' | 'jammap' }> = ({ mode }) => {
+  const p = DATA_PALETTE;
+  const showGround = mode === 'jammap';
+
+  return (
+    <div className="horizon-diagram-frame">
+      <svg
+        viewBox="0 0 760 290"
+        className="horizon-svg"
+        role="img"
+        aria-label="Altitude cross-section comparing aircraft ADS-B coverage at 34,000 feet against Jammap ground-level sensor triangulation"
+      >
+        {/* Subtle altitude guide bands */}
+        <line x1="28" y1="62" x2="732" y2="62" stroke={p.line} strokeDasharray="4 4" strokeWidth="1" />
+        <line x1="28" y1="146" x2="732" y2="146" stroke={p.line} strokeDasharray="2 6" strokeWidth="1" />
+        <line x1="28" y1="224" x2="732" y2="224" stroke={p.lineStrong} strokeWidth="1" />
+
+        {/* Altitude scale labels */}
+        <text x="32" y="48" fill={p.adsbStroke} fontSize="10.5" fontFamily="IBM Plex Mono, monospace">
+          FL340 · 34,000 ft · Commercial ADS-B corridor (live adsb.lol)
+        </text>
+        <text x="32" y="136" fill={p.fgMuted} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          10,000 ft · Radio horizon &amp; low-ERP attenuation boundary
+        </text>
+
+        {/* Earth / Baltic coastal terrain contour */}
+        <path
+          d="M 28 228 L 150 228 L 210 218 L 296 190 L 352 218 L 478 226 L 732 228 L 732 272 L 28 272 Z"
+          fill={p.surface}
+          stroke={p.lineStrong}
+          strokeWidth="1.2"
+        />
+
+        {/* High-altitude commercial aircraft (always visible — Air Layer) */}
+        <g transform="translate(552, 62)">
+          <circle cx="0" cy="0" r="24" fill={p.adsbFill} fillOpacity="0.09" stroke={p.adsbStroke} strokeDasharray="4 4" strokeWidth="1.2" />
+          <path d="M-12 0 L12 0 M2 -6 L7 0 L2 6" stroke={p.adsbStroke} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="32" y="-4" fill={p.fg} fontSize="11" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
+            FIN1673 · FL340
+          </text>
+          <text x="32" y="11" fill={p.adsbStroke} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+            {showGround ? 'Air layer corroborated' : 'NIC = 8 (blind to surface)'}
+          </text>
+        </g>
+
+        {/* Blocked line of sight from coastal jammer to aircraft */}
+        <line
+          x1="168"
+          y1="216"
+          x2="552"
+          y2="62"
+          stroke={p.fgMuted}
+          strokeWidth="1.2"
+          strokeDasharray="5 5"
+          opacity="0.6"
+        />
+        <text x="324" y="180" textAnchor="middle" fill={p.fgMuted} fontSize="10" fontFamily="IBM Plex Mono, monospace">
+          Coastal ridge / low ERP
+        </text>
+
+        {/* Coastal Surface Jammer (hidden/dimmed in ADS-B only, locked in Jammap mode) */}
+        <g style={{ transition: 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1)', opacity: showGround ? 1 : 0.22 }}>
+          <circle
+            cx="168"
+            cy="214"
+            r="46"
+            fill={p.jamming}
+            fillOpacity={showGround ? '0.11' : '0.03'}
+            stroke={p.jamming}
+            strokeDasharray="4 4"
+            strokeWidth="1.25"
+          />
+          <circle cx="168" cy="214" r="16" fill="none" stroke={p.jamming} strokeWidth="1.5" />
+          <circle cx="168" cy="214" r="4.5" fill={p.jamming} />
+          <text x="168" y="264" textAnchor="middle" fill={p.jamming} fontSize="10.5" fontWeight="500" fontFamily="IBM Plex Mono, monospace">
+            {showGround ? 'EMIT-01 · Coastal jammer (CEP ±1.2 km)' : 'Undetected coastal jammer (15 W)'}
+          </text>
+        </g>
+
+        {/* Ground/maritime sensor mesh nodes + bearing vectors (only active in Jammap mode) */}
+        <g style={{ transition: 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1)', opacity: showGround ? 1 : 0 }}>
+          {[
+            { x: 96, y: 224, label: 'Ferry' },
+            { x: 252, y: 214, label: 'Logistics' },
+            { x: 422, y: 222, label: 'Border patrol' },
+          ].map((node) => (
+            <g key={node.label}>
+              <line
+                x1={node.x}
+                y1={node.y}
+                x2="168"
+                y2="214"
+                stroke={p.accent}
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+                opacity="0.85"
+              />
+              <circle cx={node.x} cy={node.y} r="6.5" fill={p.chrome} stroke={p.accent} strokeWidth="1.6" />
+              <circle cx={node.x} cy={node.y} r="2.6" fill={p.accent} />
+              <text
+                x={node.x}
+                y={node.y + 20}
+                textAnchor="middle"
+                fill={p.fgSecondary}
+                fontSize="10"
+                fontFamily="IBM Plex Mono, monospace"
+              >
+                {node.label}
+              </text>
+            </g>
+          ))}
+        </g>
+
+        {/* Status badge top-right inside diagram */}
+        <g transform="translate(486, 174)">
+          <rect
+            x="0"
+            y="0"
+            width="244"
+            height="36"
+            rx="6"
+            fill={p.chrome}
+            stroke={showGround ? p.accent : p.lineStrong}
+            strokeWidth="1"
+          />
+          <circle cx="16" cy="18" r="4" fill={showGround ? p.nominal : p.jamming} />
+          <text
+            x="28"
+            y="22"
+            fill={showGround ? p.fg : p.fgSecondary}
+            fontSize="10.5"
+            fontFamily="IBM Plex Mono, monospace"
+          >
+            {showGround ? 'Surface emitter localized <2s' : 'Surface blindspot: 0 alerts'}
+          </text>
+        </g>
+      </svg>
+    </div>
+  );
+};
+
 export const OverviewPage: React.FC<OverviewPageProps> = ({
   state,
   onNavigate,
@@ -378,6 +664,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 }) => {
   const [cotExcerpt, setCotExcerpt] = useState<string>('');
   const [cotLoading, setCotLoading] = useState<boolean>(true);
+  const [blindspotMode, setBlindspotMode] = useState<'adsb' | 'jammap'>('jammap');
+  const [activeRegimeId, setActiveRegimeId] = useState<Classification>('jamming');
 
   useEffect(() => {
     let active = true;
@@ -411,22 +699,35 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
   const scenarioMeta = SCENARIOS[state.scenario] || SCENARIOS.baltic_kaliningrad;
   const blindPct = Math.round(state.stats.aircraft_blindspot_pct);
+  const liveFlights = state.stats.live_aircraft_total ?? 0;
+  const degradedFlights = state.stats.live_aircraft_degraded ?? 0;
+  const hasLiveAdsb = Boolean(state.adsb_source && state.adsb_source !== 'fallback' && liveFlights > 0);
+  const activeRegime = REGIME_DEMOS.find((r) => r.id === activeRegimeId) || REGIME_DEMOS[0];
 
   return (
-    <main className="page-shell">
-      {/* Section 1: Asymmetric 5/7 Instrument Hero */}
-      <section className="hero-section">
+    <main id="main-content" className="page-shell">
+      {/* Section 1: Asymmetric 5/7 Tactical Hero */}
+      <section className="hero-section hero-grid-canvas">
         <div className="container">
           <div className="hero-grid">
-            <div className="hero-copy-col">
+            <div className="hero-copy-col hero-stagger">
+              <div className="hero-live-pill">
+                <span className="link-dot live" />
+                <span>
+                  {hasLiveAdsb
+                    ? `Live ADS-B (${state.adsb_source}): ${liveFlights} flights · ${degradedFlights} NIC<7`
+                    : 'Dual-layer GNSS EW network · EDTH Berlin 2026'}
+                </span>
+              </div>
+
               <h1 className="hero-title">
-                Ground-level GNSS jamming and spoofing intelligence
+                See the GPS jamming aircraft fly right over
               </h1>
+
               <p className="hero-lede">
-                Aircraft ADS-B interference maps observe cruising altitudes above 10,000 feet on
-                multi-hour lags, missing low-altitude coastal and maritime emitters. Jammap reads
-                raw Android front-end telemetry to localize surface jammers and spoofers within
-                seconds.
+                Jammap fuses live commercial aircraft ADS-B with raw Android RF measurements
+                (hardware AGC, C/N0, clock drift) to separate jamming, spoofing, and multipath,
+                pinpoint surface emitters in under two seconds, and stream directly to ATAK.
               </p>
 
               <div className="hero-actions">
@@ -435,25 +736,40 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   className="btn btn-primary btn-lg"
                   onClick={(e) => handleLink(e, '/live')}
                 >
-                  <span>Open live map</span>
+                  <span>Open live 3D map</span>
                   <ArrowRight size={16} strokeWidth={1.5} />
                 </a>
                 <button type="button" className="btn btn-lg" onClick={onOpenQr}>
                   <QrCode size={16} strokeWidth={1.5} />
-                  <span>Pair phone sensor</span>
+                  <span>Pair phone via QR</span>
                 </button>
+              </div>
+
+              <div className="hero-proof-strip">
+                <div className="hero-proof-item">
+                  <span className="hero-proof-val mono">&lt; 2 s</span>
+                  <span className="hero-proof-lbl">Detection to CoT</span>
+                </div>
+                <div className="hero-proof-item">
+                  <span className="hero-proof-val mono">4 regimes</span>
+                  <span className="hero-proof-lbl">RF physics engine</span>
+                </div>
+                <div className="hero-proof-item">
+                  <span className="hero-proof-val mono">MIL-STD-2525</span>
+                  <span className="hero-proof-lbl">ATAK CoT export</span>
+                </div>
               </div>
 
               <div className="hero-guide-row">
                 <button type="button" className="hero-guide-link" onClick={onStartGuide}>
                   <Compass size={16} strokeWidth={1.5} className="icon-muted" />
-                  <span>Guided walkthrough of live map</span>
+                  <span>Launch interactive guided walkthrough</span>
                   <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
                 </button>
               </div>
             </div>
 
-            {/* Right (7 cols): Live Telemetry Console Card */}
+            {/* Right (7 cols): Live Telemetry Console Card (Fixed Height — Zero Bounce) */}
             <div className="console-card" aria-label="Live telemetry console">
               <div className="console-topbar">
                 <div className="console-topbar-left">
@@ -461,13 +777,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <span>Live feed · {scenarioMeta.sectorTitle}</span>
                 </div>
                 <span className="console-blindspot">
-                  {blindPct}% missed by ADS-B
+                  {hasLiveAdsb
+                    ? `${degradedFlights}/${liveFlights} ADS-B NIC<7`
+                    : `${blindPct}% missed by ADS-B`}
                 </span>
               </div>
 
               <div className="console-stats-row">
                 <div className="console-stat">
-                  <span className="console-stat-label">Active nodes</span>
+                  <span className="console-stat-label">Active ground nodes</span>
                   <span className="console-stat-value">{state.stats.total_nodes}</span>
                 </div>
                 <div className="console-stat">
@@ -475,7 +793,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <span className="console-stat-value accent">{state.stats.active_emitters}</span>
                 </div>
                 <div className="console-stat">
-                  <span className="console-stat-label">False positives blocked</span>
+                  <span className="console-stat-label">Multipath blocked</span>
                   <span className="console-stat-value">{state.stats.multipath_filtered}</span>
                 </div>
               </div>
@@ -538,129 +856,413 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </section>
 
-      {/* Section 2: Asymmetric Engineering Grid (7 cols / 5 cols) */}
-      <section className="engineering-section">
+      {/* Section 2: 01 / THE BLINDSPOT — Interactive Radio Horizon Visual */}
+      <section className="story-section">
         <div className="container">
-          <div className="engineering-grid">
-            {/* Left (7 cols): 4-Regime RF Classification Spec Table */}
+          <div className="section-eyebrow-row">
+            <span className="section-index mono">01 / The blindspot</span>
+            <span className="section-meta mono">Why public aircraft maps are not enough</span>
+          </div>
+
+          <div className="story-split-head">
+            <div>
+              <h2 className="section-heading">
+                Airliners spot wide-area jamming at 34,000 feet — and miss what happens on the ground
+              </h2>
+              <p className="section-sub">
+                Public interference maps like GPSJam.org aggregate high-altitude aircraft ADS-B
+                integrity flags hours after the fact. Coastal ridges, Earth curvature, and low-ERP
+                tactical emitters leave ferries, logistics convoys, and drones flying blind at sea
+                and road level.
+              </p>
+            </div>
+
+            <div className="blindspot-switcher" role="group" aria-label="Compare air-only vs dual-layer visibility">
+              <button
+                type="button"
+                className={`segmented-btn ${blindspotMode === 'adsb' ? 'active' : ''}`}
+                onClick={() => setBlindspotMode('adsb')}
+              >
+                Aircraft ADS-B only
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${blindspotMode === 'jammap' ? 'active' : ''}`}
+                onClick={() => setBlindspotMode('jammap')}
+              >
+                Jammap dual-layer
+              </button>
+            </div>
+          </div>
+
+          <InteractiveBlindspotDiagram mode={blindspotMode} />
+
+          <div className="insight-trio">
+            <div className="insight-tile">
+              <div className="insight-metric mono">34,000 ft</div>
+              <div className="insight-title">Altitude horizon gap</div>
+              <p className="insight-copy">
+                Commercial flights only observe high-power regional jammers — missing 5–50 W
+                coastal, port, and terrain-masked surface emitters completely.
+              </p>
+            </div>
+            <div className="insight-tile">
+              <div className="insight-metric mono">NIC / NACp</div>
+              <div className="insight-title">No raw RF physics in ADS-B</div>
+              <p className="insight-copy">
+                Aircraft broadcasts expose a single integrity integer, not hardware AGC or C/N0,
+                making real-time jamming vs. spoofing separation impossible from air alone.
+              </p>
+            </div>
+            <div className="insight-tile">
+              <div className="insight-metric mono">Air + Ground</div>
+              <div className="insight-title">Zero cold-start architecture</div>
+              <p className="insight-copy">
+                Jammap streams live adsb.lol flights today for instant continent-wide visibility,
+                then fuses raw Android ground telemetry for sub-2-second surface geolocation.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: 02 / SIGNAL PHYSICS LAB — Interactive 4-Regime RF Classifier */}
+      <section className="story-section alt-band">
+        <div className="container">
+          <div className="section-eyebrow-row">
+            <span className="section-index mono">02 / Signal physics lab</span>
+            <span className="section-meta mono">Interactive 4-regime classifier · L1 / E1 / G1</span>
+          </div>
+
+          <div className="story-split-head">
+            <div>
+              <h2 className="section-heading">
+                Distinguish hostile RF attacks from urban tunnels in real time
+              </h2>
+              <p className="section-sub">
+                Weak GPS alone causes constant false alarms inside garages and street canyons.
+                Select a regime below to see how Jammap pairs hardware AGC with C/N0, clock bias,
+                and IMU cross-checks.
+              </p>
+            </div>
+          </div>
+
+          <div className="physics-lab-card">
+            <div className="physics-tabs" role="tablist" aria-label="RF signal regimes">
+              {REGIME_DEMOS.map((reg) => {
+                const selected = reg.id === activeRegime.id;
+                return (
+                  <button
+                    key={reg.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className={`physics-tab ${selected ? 'active' : ''}`}
+                    onClick={() => setActiveRegimeId(reg.id)}
+                  >
+                    <span className="legend-dot" style={{ background: reg.dotColor }} />
+                    <span>{reg.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="physics-lab-body" role="tabpanel">
+              <div className="physics-gauges">
+                <div className="gauge-row">
+                  <div className="gauge-head">
+                    <span className="gauge-label">Hardware AGC compression</span>
+                    <span className="gauge-val mono" style={{ color: activeRegime.dotColor }}>
+                      {activeRegime.agcValue}
+                    </span>
+                  </div>
+                  <div className="gauge-track">
+                    <div
+                      className="gauge-fill"
+                      style={{
+                        width: `${activeRegime.agcPct}%`,
+                        background: activeRegime.dotColor,
+                      }}
+                    />
+                  </div>
+                  <div className="gauge-hint mono">Jamming threshold: ≤ −3.5 dB from baseline</div>
+                </div>
+
+                <div className="gauge-row">
+                  <div className="gauge-head">
+                    <span className="gauge-label">Mean carrier-to-noise (C/N0)</span>
+                    <span className="gauge-val mono">{activeRegime.cn0Value}</span>
+                  </div>
+                  <div className="gauge-track">
+                    <div
+                      className="gauge-fill"
+                      style={{
+                        width: `${activeRegime.cn0Pct}%`,
+                        background: activeRegime.dotColor,
+                      }}
+                    />
+                  </div>
+                  <div className="gauge-hint mono">Nominal clear sky: 32–44 dB-Hz</div>
+                </div>
+
+                <div className="physics-crosscheck">
+                  <div className="physics-kv-label">Cross-check evidence</div>
+                  <div className="physics-kv-val mono">{activeRegime.crosscheck}</div>
+                </div>
+              </div>
+
+              <div className="physics-verdict-col">
+                <div className="physics-verdict-top">
+                  <span className={`tag tag-${activeRegime.id}`}>{activeRegime.label}</span>
+                  <span className="mono physics-cot-badge">{activeRegime.cotTag}</span>
+                </div>
+                <h3 className="physics-verdict-title">{activeRegime.verdict}</h3>
+                <p className="physics-verdict-copy">{activeRegime.explanation}</p>
+                <div className="physics-action-bar">
+                  <div>
+                    <div className="physics-kv-label">Automated C2 action</div>
+                    <div className="physics-action-val">{activeRegime.action}</div>
+                  </div>
+                  <a
+                    href="/method"
+                    className="btn btn-sm"
+                    onClick={(e) => handleLink(e, '/method')}
+                  >
+                    <span>Full RF method</span>
+                    <ArrowRight size={14} strokeWidth={1.5} />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 4: 03 / HOW IT WORKS — 4-Stage Pipeline */}
+      <section className="story-section">
+        <div className="container">
+          <div className="section-eyebrow-row">
+            <span className="section-index mono">03 / How it works</span>
+            <span className="section-meta mono">From raw receiver telemetry to NATO C2</span>
+          </div>
+
+          <h2 className="section-heading">Four stages from sensor packet to localized emitter</h2>
+
+          <div className="pipeline-4-grid">
+            {PIPELINE_CARDS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <article key={item.step} className="pipeline-step-card">
+                  <div className="pipeline-step-top">
+                    <span className="pipeline-step-num mono">{item.step}</span>
+                    <span className="pipeline-step-tag mono">{item.tag}</span>
+                  </div>
+                  <div className="pipeline-step-icon">
+                    <Icon size={18} strokeWidth={1.5} />
+                  </div>
+                  <h3 className="pipeline-step-title">{item.title}</h3>
+                  <p className="pipeline-step-body">{item.body}</p>
+                  <div className="pipeline-step-foot mono">{item.detail}</div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Section 5: 04 / DEPLOYMENT & COMPARISON — OPSEC-Safe Buyers + Honest Matrix */}
+      <section className="story-section alt-band">
+        <div className="container">
+          <div className="section-eyebrow-row">
+            <span className="section-index mono">04 / Deployment &amp; edge</span>
+            <span className="section-meta mono">OPSEC-first commercial &amp; dual-use rollout</span>
+          </div>
+
+          <div className="deploy-compare-grid">
+            {/* Left: Where it deploys */}
+            <div className="deploy-col">
+              <h2 className="section-heading">
+                Embedded into fleets already crossing contested borders
+              </h2>
+              <p className="section-sub">
+                Frontline soldiers carrying networked smartphones is an OPSEC non-starter. Jammap
+                ships as an embedded Android SDK for commercial maritime, logistics, and border
+                fleets — plus offline store-and-forward bursts for military vehicles and UAS ground
+                stations.
+              </p>
+
+              <div className="sector-2x2">
+                {DEPLOYMENT_SECTORS.map((sec) => {
+                  const Icon = sec.icon;
+                  return (
+                    <div key={sec.title} className="sector-mini-card">
+                      <div className="sector-mini-head">
+                        <Icon size={16} strokeWidth={1.5} className="icon-accent" />
+                        <span>{sec.title}</span>
+                      </div>
+                      <p className="sector-mini-copy">{sec.body}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right: Honest comparison table */}
             <div className="spec-card">
               <div className="spec-card-head">
                 <div>
-                  <h2 className="spec-card-title">RF classification specification</h2>
+                  <h3 className="spec-card-title">Public ADS-B maps vs. Jammap</h3>
                   <p className="spec-card-sub">
-                    Separates intentional jamming and spoofing from urban street canyons using
-                    per-device front-end AGC baselines.
+                    How Jammap complements wide-area aviation tools like GPSJam.org and SKAI.
                   </p>
                 </div>
-                <span className="mono spec-card-meta">L1 / E1 / G1</span>
+                <span className="mono spec-card-meta">Capability delta</span>
               </div>
 
               <div className="spec-table-wrap">
-                <table className="spec-table">
+                <table className="spec-table compare-table">
                   <thead>
                     <tr>
-                      <th>Regime</th>
-                      <th>Hardware AGC</th>
-                      <th>Mean C/N0</th>
-                      <th>Cross-check</th>
-                      <th>System action</th>
+                      <th>Capability</th>
+                      <th>GPSJam / ADS-B only</th>
+                      <th>Jammap</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {RF_SPEC_ROWS.map((row) => (
-                      <tr key={row.regime}>
+                    {COMPARISON_ROWS.map((row) => (
+                      <tr key={row.capability}>
+                        <td className="compare-cap-cell">{row.capability}</td>
                         <td>
-                          <span className="spec-regime-cell">
-                            <span
-                              className="legend-dot"
-                              style={{ background: row.dotColor }}
-                            />
-                            <span>{row.regime}</span>
+                          <span className="compare-cell-inner muted">
+                            <Minus size={14} strokeWidth={1.5} />
+                            <span>{row.publicAdsb}</span>
                           </span>
                         </td>
-                        <td className="mono">{row.agc}</td>
-                        <td className="mono">{row.cn0}</td>
-                        <td>{row.crosscheck}</td>
-                        <td className="spec-action-cell">{row.action}</td>
+                        <td>
+                          <span className="compare-cell-inner strong">
+                            <Check size={14} strokeWidth={1.75} className="icon-nominal" />
+                            <span>{row.jammap}</span>
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
-              <div className="spec-card-foot">
-                <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
-                  Android 7+ GnssMeasurements API · Offline store-and-forward supported
-                </span>
-                <a
-                  href="/method"
-                  className="text-link"
-                  onClick={(e) => handleLink(e, '/method')}
-                >
-                  <span>Method and limits</span>
-                  <ArrowRight size={16} strokeWidth={1.5} />
-                </a>
+      {/* Section 6: 05 / ACTIVE THEATRES & ATAK CoT INTEROPERABILITY */}
+      <section className="story-section">
+        <div className="container">
+          <div className="section-eyebrow-row">
+            <span className="section-index mono">05 / Live theatres &amp; C2 export</span>
+            <span className="section-meta mono">Click any sector to open live 3D map</span>
+          </div>
+
+          <div className="engineering-grid">
+            <div className="spec-card">
+              <div className="spec-card-head compact">
+                <div>
+                  <h2 className="spec-card-title">Active operational theatres</h2>
+                  <p className="spec-card-sub">
+                    Live commercial ADS-B flights fused with coastal, maritime, and urban RF testbeds.
+                  </p>
+                </div>
+                <span className="mono spec-card-meta">3 sectors</span>
+              </div>
+
+              <div className="theatre-list">
+                {SCENARIO_LIST.map((sc) => {
+                  const isCurrent = state.scenario === sc.id;
+                  return (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      className={`theatre-row ${isCurrent ? 'active' : ''}`}
+                      onClick={() => onOpenSector(sc.id)}
+                    >
+                      <div className="theatre-row-info">
+                        <div className="theatre-row-title">
+                          <span>{sc.label}</span>
+                          {isCurrent && <span className="tag tag-accent">Active</span>}
+                        </div>
+                        <div className="theatre-row-desc">{sc.summary}</div>
+                        <div className="theatre-row-meta mono">
+                          {isCurrent
+                            ? `${state.stats.total_nodes} nodes · ${state.stats.active_emitters} emitters · ${sc.coordLabel}`
+                            : `${sc.posture} · ${sc.coordLabel}`}
+                        </div>
+                      </div>
+                      <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Right (5 cols): Active Theatres + MIL-STD-2525 ATAK CoT XML */}
-            <div className="engineering-side">
-              <div className="spec-card">
-                <div className="spec-card-head compact">
-                  <h2 className="spec-card-title">Active theatres</h2>
-                  <span className="mono spec-card-meta">3 sectors</span>
-                </div>
-
-                <div className="theatre-list">
-                  {SCENARIO_LIST.map((sc) => {
-                    const isCurrent = state.scenario === sc.id;
-                    return (
-                      <button
-                        key={sc.id}
-                        type="button"
-                        className={`theatre-row ${isCurrent ? 'active' : ''}`}
-                        onClick={() => onOpenSector(sc.id)}
-                      >
-                        <div className="theatre-row-info">
-                          <div className="theatre-row-title">
-                            <span>{sc.label}</span>
-                            {isCurrent && <span className="tag tag-accent">Active</span>}
-                          </div>
-                          <div className="theatre-row-meta mono">
-                            {isCurrent
-                              ? `${state.stats.total_nodes} nodes · ${state.stats.active_emitters} emitters · ${sc.coordLabel}`
-                              : `${sc.posture} · ${sc.coordLabel}`}
-                          </div>
-                        </div>
-                        <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="spec-card">
-                <div className="spec-card-head compact">
-                  <div>
-                    <h2 className="spec-card-title">MIL-STD-2525 ATAK CoT XML</h2>
-                    <div className="mono spec-card-meta" style={{ marginTop: 2 }}>
-                      GET /api/cot · {scenarioMeta.label}
-                    </div>
+            <div className="spec-card">
+              <div className="spec-card-head compact">
+                <div>
+                  <h2 className="spec-card-title">MIL-STD-2525 ATAK CoT XML</h2>
+                  <div className="mono spec-card-meta" style={{ marginTop: 2 }}>
+                    GET /api/cot · {scenarioMeta.label}
                   </div>
-                  <a
-                    href={getAllCotUrl()}
-                    download={`jammap-${state.scenario}.cot`}
-                    className="btn btn-sm"
-                  >
-                    <Download size={16} strokeWidth={1.5} />
-                    <span>Download .cot</span>
-                  </a>
                 </div>
-
-                <pre className="specimen-pre">
-                  {cotLoading ? 'Loading live Cursor-on-Target feed...' : cotExcerpt}
-                </pre>
+                <a
+                  href={getAllCotUrl()}
+                  download={`jammap-${state.scenario}.cot`}
+                  className="btn btn-sm"
+                >
+                  <Download size={16} strokeWidth={1.5} />
+                  <span>Download .cot</span>
+                </a>
               </div>
+
+              <pre className="specimen-pre">
+                {cotLoading ? 'Loading live Cursor-on-Target feed...' : cotExcerpt}
+              </pre>
+
+              <div className="spec-card-foot">
+                <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                  Also available as RFC-7946 GeoJSON &amp; WebSocket JSON
+                </span>
+                <a
+                  href="/api/geojson"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-link"
+                >
+                  <span>Inspect GeoJSON</span>
+                  <ArrowRight size={14} strokeWidth={1.5} />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Closing Pitch CTA Band */}
+          <div className="closing-cta-band">
+            <div>
+              <div className="mono closing-cta-kicker">Live interactive demonstration</div>
+              <h2 className="closing-cta-title">
+                Inspect live Baltic flights or pair your own phone in three seconds
+              </h2>
+            </div>
+            <div className="closing-cta-actions">
+              <a
+                href="/live"
+                className="btn btn-primary btn-lg"
+                onClick={(e) => handleLink(e, '/live')}
+              >
+                <span>Open live 3D map</span>
+                <ArrowRight size={16} strokeWidth={1.5} />
+              </a>
+              <button type="button" className="btn btn-lg" onClick={onOpenQr}>
+                <QrCode size={16} strokeWidth={1.5} />
+                <span>Pair phone sensor</span>
+              </button>
             </div>
           </div>
         </div>

@@ -81,22 +81,22 @@ export interface DataPalette {
 }
 
 export const DATA_PALETTE: DataPalette = {
-  chrome: '#0f0f10',
-  bg: '#141415',
-  surface: '#19191b',
-  raised: '#232325',
-  fg: '#ededed',
-  fgSecondary: '#a1a1a6',
-  fgMuted: '#85858b',
-  line: 'rgba(237, 237, 237, 0.08)',
-  lineStrong: 'rgba(237, 237, 237, 0.20)',
-  accent: '#e09f3e',
-  jamming: '#e5484d',
-  spoofing: '#e09f3e',
-  multipath: '#85858b',
-  nominal: '#4cc38a',
-  adsbStroke: '#a1a1a6',
-  adsbFill: '#85858b',
+  chrome: '#090b0e',
+  bg: '#0d1014',
+  surface: '#131820',
+  raised: '#1b222c',
+  fg: '#f2f5f9',
+  fgSecondary: '#a4b0bf',
+  fgMuted: '#7a8798',
+  line: 'rgba(235, 241, 248, 0.085)',
+  lineStrong: 'rgba(235, 241, 248, 0.20)',
+  accent: '#f0a533',
+  jamming: '#f05252',
+  spoofing: '#f0a533',
+  multipath: '#7a8798',
+  nominal: '#34d399',
+  adsbStroke: '#38bdf8',
+  adsbFill: '#38bdf8',
 };
 
 export function getDataPalette(): DataPalette {

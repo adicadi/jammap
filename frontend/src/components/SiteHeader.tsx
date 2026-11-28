@@ -44,6 +44,9 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
 
   return (
     <header className="site-header">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <div className={`site-header-inner ${isFluid ? 'fluid' : ''}`}>
         <div className="site-header-left">
           <a
@@ -53,9 +56,9 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             aria-label="Jammap overview"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="2" y="9" width="3" height="5" rx="1" fill="#ededed" />
-              <rect x="6.5" y="3" width="3" height="11" rx="1" fill="#e09f3e" />
-              <rect x="11" y="6" width="3" height="8" rx="1" fill="#ededed" />
+              <rect x="2" y="9" width="3" height="5" rx="1" fill="#f2f5f9" />
+              <rect x="6.5" y="3" width="3" height="11" rx="1" fill="#f0a533" />
+              <rect x="11" y="6" width="3" height="8" rx="1" fill="#f2f5f9" />
             </svg>
             <span className="brand-wordmark">Jammap</span>
           </a>

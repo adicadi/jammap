@@ -136,7 +136,7 @@ export const MethodPage: React.FC<MethodPageProps> = ({ onNavigate }) => {
   };
 
   return (
-    <main className="page-shell">
+    <main id="main-content" className="page-shell">
       <section className="method-header-band">
         <div className="container">
           <div className="method-header-grid">

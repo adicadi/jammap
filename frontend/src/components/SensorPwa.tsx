@@ -483,7 +483,7 @@ export const SensorPwa: React.FC = () => {
   };
 
   return (
-    <main className="pwa-shell">
+    <main id="main-content" className="pwa-shell">
       <div className="pwa-container">
         {/* Heading */}
         <section style={{ padding: '4px 0 8px' }}>
