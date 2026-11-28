@@ -126,7 +126,7 @@ class TacticalStore:
 
         if existing is None:
             entry = _NodeEntry(
-                state=self._record_to_node_state(record, []),
+                state=self._record_to_node_state(record, [], is_real_hardware=is_real_hardware),
                 is_real_hardware=is_real_hardware,
                 healthy_cn0_baseline=telemetry.mean_cn0_dbhz
                 if res.classification == "normal"
@@ -166,7 +166,9 @@ class TacticalStore:
                 existing.agc_baseline_db = telemetry.agc_baseline_db
 
             existing.history.append(history_point)
-            existing.state = self._record_to_node_state(record, list(existing.history))
+            existing.state = self._record_to_node_state(
+                record, list(existing.history), is_real_hardware=existing.is_real_hardware
+            )
             entry = existing
 
         # Emit alert on new threat onset or real-hardware threat report
@@ -239,6 +241,9 @@ class TacticalStore:
             self._entries = preserved
             self._emitters = []
             self._recent_alerts.clear()
+            self._store_forward_packets = sum(
+                1 for e in preserved.values() if e.state.delivery_mode == "store_forward"
+            )
 
         self.simulator.load_scenario(scenario)
         self.tick_simulation(dt_sec=1.5)
@@ -334,7 +339,9 @@ class TacticalStore:
 
     @staticmethod
     def _record_to_node_state(
-        record: TelemetryRecord, history: List[NodeHistoryPoint]
+        record: TelemetryRecord,
+        history: List[NodeHistoryPoint],
+        is_real_hardware: bool = False,
     ) -> NodeState:
         return NodeState(
             device_id=record.device_id,
@@ -358,6 +365,7 @@ class TacticalStore:
             imu_speed_mps=record.imu_speed_mps,
             constellation_divergence_m=record.constellation_divergence_m,
             delivery_mode=record.delivery_mode,
+            is_real_hardware=is_real_hardware,
             last_seen=record.timestamp,
             reasons=list(record.reasons),
             history=history,

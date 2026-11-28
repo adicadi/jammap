@@ -86,6 +86,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const [basemap, setBasemap] = useState<'chart' | 'satellite'>('chart');
   const [layers, setLayers] = useState<MapLayerVisibility>({
     nodes: true,
+    realOnly: false,
     emitters: true,
     aircraft: true,
   });
@@ -362,9 +363,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
     const palette = getDataPalette(theme);
 
-    nodes.forEach((node) => {
+    const visibleNodes = layers.realOnly ? nodes.filter((n) => isHardwareNode(n)) : nodes;
+
+    visibleNodes.forEach((node) => {
       const color = getClassificationColor(node.classification, theme);
-      const isHw = isHardwareNode(node.device_type);
+      const isHw = isHardwareNode(node);
       const isSelected = selected?.kind === 'node' && selected.id === node.device_id;
 
       const agcLabel =
@@ -373,7 +376,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         `<div style="display:flex;align-items:center;gap:8px;font-weight:500;">` +
         `<span style="color:${color};">${CLASSIFICATION_LABEL[node.classification]}</span>` +
         `<span class="mono" style="font-size:11px;">${node.device_id}</span>` +
-        (isHw ? `<span class="mono" style="font-size:10px;color:${palette.fgMuted};">Paired hardware</span>` : '') +
+        `<span class="mono" style="font-size:10px;color:${isHw ? palette.nominal : palette.fgMuted};">${isHw ? 'Real hardware' : 'Simulated'}</span>` +
         `</div>` +
         `<div style="color:${palette.fgMuted};font-size:11px;margin-top:2px;">${formatDeviceType(node.device_type)} · ${node.delivery_mode === 'store_forward' ? 'Store-and-forward' : 'Live'}</div>` +
         `<div class="mono" style="font-size:11px;margin-top:4px;">C/N0 ${node.mean_cn0_dbhz.toFixed(1)} dB-Hz · AGC ${agcLabel} · ${node.satellites_used} sats · ${formatPercent(node.confidence)}</div>`;
@@ -433,8 +436,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         marker.addTo(group);
       }
     });
-  }, [nodes, layers.nodes, selected, onSelectNode, theme]);
+  }, [nodes, layers.nodes, layers.realOnly, selected, onSelectNode, theme]);
 
+  const realHardwareCount = nodes.filter((n) => isHardwareNode(n)).length;
   const palette = getDataPalette(theme);
 
   return (
@@ -492,6 +496,30 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             </span>
             <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
               {nodes.length}
+            </span>
+          </label>
+
+          <label
+            className="layer-toggle-row"
+            title="Hide simulated fleet traffic and show only real paired phones or uploaded Android GNSSLogger traces"
+          >
+            <span className="layer-toggle-left">
+              <input
+                type="checkbox"
+                className="layer-toggle-checkbox"
+                checked={layers.realOnly}
+                onChange={(e) => setLayers((prev) => ({ ...prev, realOnly: e.target.checked }))}
+              />
+              <span>Real phones only</span>
+            </span>
+            <span
+              className="mono"
+              style={{
+                fontSize: 12,
+                color: realHardwareCount > 0 ? 'var(--nominal)' : 'var(--fg-muted)',
+              }}
+            >
+              {realHardwareCount}
             </span>
           </label>
 
@@ -575,7 +603,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               height: 10,
             }}
           />
-          <span>Paired hardware</span>
+          <span>Real hardware</span>
         </span>
         <span className="legend-item">
           <span

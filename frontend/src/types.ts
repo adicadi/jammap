@@ -40,6 +40,7 @@ export interface SensorNode {
   agc_delta_db: number | null;
   satellites_used: number;
   delivery_mode: DeliveryMode;
+  is_real_hardware?: boolean;
   last_seen: string;
   reasons: string[];
   history: NodeHistoryPoint[];
@@ -175,6 +176,7 @@ export type SelectedEntity =
 
 export interface MapLayerVisibility {
   nodes: boolean;
+  realOnly: boolean;
   emitters: boolean;
   aircraft: boolean;
 }

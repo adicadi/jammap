@@ -8,7 +8,7 @@ interface KpiStripProps {
 }
 
 export const KpiStrip: React.FC<KpiStripProps> = ({ stats, nodes }) => {
-  const hardwareCount = nodes.filter((n) => isHardwareNode(n.device_type)).length;
+  const hardwareCount = nodes.filter((n) => isHardwareNode(n)).length;
   const blindPct = Math.round(stats.aircraft_blindspot_pct);
 
   return (
@@ -18,7 +18,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ stats, nodes }) => {
         <div className="kpi-value-row">
           <span className="kpi-value">{stats.total_nodes}</span>
           <span className="kpi-sub">
-            {hardwareCount > 0 ? `${hardwareCount} paired hardware` : 'Fleet mesh'}
+            {hardwareCount > 0 ? `${hardwareCount} real hardware` : 'Simulated fleet'}
           </span>
         </div>
       </div>

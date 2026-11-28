@@ -111,6 +111,7 @@ class NodeState(BaseModel):
     imu_speed_mps: Optional[float] = None
     constellation_divergence_m: Optional[float] = None
     delivery_mode: DeliveryMode = "live"
+    is_real_hardware: bool = False
     last_seen: str
     reasons: List[str] = Field(default_factory=list)
     history: List[NodeHistoryPoint] = Field(default_factory=list)

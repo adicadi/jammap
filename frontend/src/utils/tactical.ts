@@ -1,4 +1,4 @@
-import type { Classification, DeviceType, ScenarioName, ThreatType } from '../types';
+import type { Classification, DeviceType, ScenarioName, SensorNode, ThreatType } from '../types';
 
 export type ThemeMode = 'day' | 'night';
 
@@ -149,8 +149,8 @@ export const THREAT_LABEL: Record<ThreatType, string> = {
   spoofing: 'Spoofing',
 };
 
-export function isHardwareNode(deviceType: DeviceType): boolean {
-  return deviceType === 'android_raw' || deviceType === 'mobile_pwa';
+export function isHardwareNode(node: Pick<SensorNode, 'is_real_hardware'>): boolean {
+  return Boolean(node.is_real_hardware);
 }
 
 export function formatDeviceType(deviceType: DeviceType): string {

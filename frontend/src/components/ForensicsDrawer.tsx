@@ -572,7 +572,11 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                 <span className="mono" style={{ fontSize: 14, fontWeight: 500 }}>
                   {node.device_id}
                 </span>
-                {isHardwareNode(node.device_type) && <span className="tag">Paired hardware</span>}
+                {isHardwareNode(node) ? (
+                  <span className="tag tag-normal">Real hardware</span>
+                ) : (
+                  <span className="tag">Simulated</span>
+                )}
               </div>
               <div
                 className="mono"
