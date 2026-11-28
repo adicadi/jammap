@@ -721,13 +721,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               </div>
 
               <h1 className="hero-title">
-                See the GPS jamming aircraft fly right over
+                Map GPS jamming and spoofing in real time
               </h1>
 
               <p className="hero-lede">
-                Jammap fuses live commercial aircraft ADS-B with raw Android RF measurements
-                (hardware AGC, C/N0, clock drift) to separate jamming, spoofing, and multipath,
-                pinpoint surface emitters in under two seconds, and stream directly to ATAK.
+                Every fleet Android tablet and commercial aircraft already measures GNSS signal
+                quality — and throws it away. Jammap fuses live aircraft ADS-B with raw Android RF
+                telemetry (hardware AGC, C/N0, clock drift) to separate jamming, spoofing, and
+                multipath, localize emitters in under two seconds, and stream straight to ATAK.
               </p>
 
               <div className="hero-actions">
