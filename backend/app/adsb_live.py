@@ -113,7 +113,15 @@ def _cluster_degraded_aircraft(
     clusters.sort(key=len, reverse=True)
     zones: List[AircraftZone] = []
 
-    for idx, comp in enumerate(clusters[:4], start=1):
+    for comp in clusters:
+        # Require >= 2 corroborated degraded aircraft to declare a live ADS-B interference zone.
+        # A single NIC=0 flight among healthy traffic is usually a transponder quirk or carry-over
+        # from an earlier jamming corridor (e.g., Baltic/Middle East).
+        if len(comp) < 2:
+            continue
+        if len(zones) >= 4:
+            break
+        idx = len(zones) + 1
         lat_c = sum(a.lat for a in comp) / len(comp)
         lon_c = sum(a.lon for a in comp) / len(comp)
         max_dist = max(

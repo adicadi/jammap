@@ -309,7 +309,8 @@ class TacticalStore:
         )
         if adsb_snap is not None and adsb_snap.source != "fallback":
             live_aircraft = adsb_snap.aircraft
-            aircraft = adsb_snap.zones if adsb_snap.zones else self.simulator.aircraft_layer
+            # Use real live corroborated ADS-B zones (empty in clean airspace like Berlin!)
+            aircraft = adsb_snap.zones
             adsb_source = adsb_snap.source
             adsb_updated_at = adsb_snap.updated_at
             live_aircraft_total = adsb_snap.total_raw
