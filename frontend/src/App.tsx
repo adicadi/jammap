@@ -62,6 +62,7 @@ export default function App() {
   const [state, setState] = useState<TacticalState>(EMPTY_STATE);
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('connecting');
   const [qrOpen, setQrOpen] = useState(false);
+  const [guideTrigger, setGuideTrigger] = useState(0);
   const [switchingScenario, setSwitchingScenario] = useState(false);
   const [uploadingCsv, setUploadingCsv] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -184,7 +185,10 @@ export default function App() {
         if (closed) return;
         setConnectionMode('polling');
         startPolling();
-        const delay = Math.min(8000, 1200 * Math.pow(1.5, reconnectAttempt++));
+        reconnectAttempt += 1;
+        // On serverless hosts (e.g. Vercel) WS is unavailable; back off cleanly to 60s after 2 retries
+        const delay =
+          reconnectAttempt > 2 ? 60000 : Math.min(8000, 1200 * Math.pow(1.5, reconnectAttempt));
         reconnectTimer = window.setTimeout(connectWs, delay);
       };
     };
@@ -294,6 +298,11 @@ export default function App() {
     [pushToast, refreshState],
   );
 
+  const handleStartLiveGuide = useCallback(() => {
+    setGuideTrigger((n) => n + 1);
+    navigate('/live');
+  }, [navigate]);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'day' ? 'night' : 'day'));
   }, []);
@@ -316,6 +325,7 @@ export default function App() {
           onNavigate={navigate}
           onOpenSector={handleOpenSectorFromOverview}
           onOpenQr={() => setQrOpen(true)}
+          onStartGuide={handleStartLiveGuide}
         />
       )}
 
@@ -325,6 +335,7 @@ export default function App() {
           state={state}
           switchingScenario={switchingScenario}
           uploadingCsv={uploadingCsv}
+          guideTrigger={guideTrigger}
           onSelectScenario={handleSelectScenario}
           onInjectThreat={handleInjectThreat}
           onUploadCsv={handleUploadCsv}

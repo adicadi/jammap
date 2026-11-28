@@ -194,7 +194,8 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
               placeholder="https://xxxx.lhr.life or http://192.168.1.118:5173"
             />
 
-            {publicUrl && normalizedOrigin === publicUrl ? (
+            {(publicUrl && normalizedOrigin === publicUrl) ||
+            (!isLocalhost && normalizedOrigin.startsWith('https://')) ? (
               <div
                 className="mono"
                 style={{
@@ -208,7 +209,7 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
                 }}
               >
                 <Wifi size={16} strokeWidth={1.5} />
-                <span>Public HTTPS tunnel active for cellular and Wi-Fi phones</span>
+                <span>Public HTTPS active for cellular and Wi-Fi phones with live GPS</span>
               </div>
             ) : isLocalhost ? (
               <div

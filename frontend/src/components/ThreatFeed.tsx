@@ -28,7 +28,7 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
   const [tab, setTab] = useState<'emitters' | 'alerts'>('emitters');
 
   return (
-    <aside className="right-rail" aria-label="Emitters and alerts">
+    <aside className="right-rail" aria-label="Emitters and alerts" data-tour="feed">
       <div className="rail-tabs" role="tablist">
         <button
           type="button"

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
+  Compass,
   Crosshair,
   Download,
   MapPin,
@@ -24,12 +25,14 @@ import { KpiStrip } from './KpiStrip';
 import { TacticalMap, type FlyToRequest } from './TacticalMap';
 import { ThreatFeed } from './ThreatFeed';
 import { ForensicsDrawer } from './ForensicsDrawer';
+import { LIVE_GUIDE_STORAGE_KEY, LiveGuideTour } from './LiveGuideTour';
 
 interface LiveWorkspaceProps {
   theme: ThemeMode;
   state: TacticalState;
   switchingScenario: boolean;
   uploadingCsv: boolean;
+  guideTrigger: number;
   onSelectScenario: (scenario: ScenarioName) => Promise<void>;
   onInjectThreat: (threatType: ThreatType, lat: number, lon: number, zoom: number) => Promise<void>;
   onUploadCsv: (file: File) => Promise<{ device_id: string; lat: number; lon: number } | null>;
@@ -40,6 +43,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
   state,
   switchingScenario,
   uploadingCsv,
+  guideTrigger,
   onSelectScenario,
   onInjectThreat,
   onUploadCsv,
@@ -48,6 +52,20 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
   const [injectMode, setInjectMode] = useState<ThreatType | null>(null);
   const [injectMenuOpen, setInjectMenuOpen] = useState(false);
   const [flyToRequest, setFlyToRequest] = useState<FlyToRequest | null>(null);
+  const [guideOpen, setGuideOpen] = useState<boolean>(() => {
+    if (guideTrigger > 0) return true;
+    try {
+      return localStorage.getItem(LIVE_GUIDE_STORAGE_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (guideTrigger > 0) {
+      setGuideOpen(true);
+    }
+  }, [guideTrigger]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -198,7 +216,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
     <div className="live-shell">
       {/* Toolbar (48px) */}
       <div className="live-toolbar" role="toolbar" aria-label="Sector and simulation controls">
-        <div className="segmented" role="tablist" aria-label="Sector">
+        <div className="segmented" role="tablist" aria-label="Sector" data-tour="sectors">
           {SCENARIO_LIST.map((sc) => {
             const active = sc.id === state.scenario;
             return (
@@ -218,7 +236,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
         </div>
 
         <div className="toolbar-actions">
-          <div className="dropdown-anchor" ref={menuRef}>
+          <div className="dropdown-anchor" ref={menuRef} data-tour="inject">
             <button
               type="button"
               className={`btn ${injectMode ? 'btn-accent' : ''}`}
@@ -324,6 +342,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
           <button
             type="button"
             className="btn"
+            data-tour="csv"
             disabled={uploadingCsv}
             onClick={() => fileInputRef.current?.click()}
             title="Upload Google Android GNSSLogger raw CSV"
@@ -335,11 +354,22 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
           <button
             type="button"
             className="btn"
+            data-tour="cot"
             onClick={handleDownloadAllCot}
             title="Export active emitters as MIL-STD-2525 ATAK Cursor-on-Target XML"
           >
             <Download size={16} strokeWidth={1.5} />
             <span>Export ATAK CoT</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setGuideOpen(true)}
+            title="Open interactive live map walkthrough"
+          >
+            <Compass size={16} strokeWidth={1.5} />
+            <span>Guide</span>
           </button>
         </div>
       </div>
@@ -386,6 +416,8 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
           onSelectAlert={handleSelectAlertFromFeed}
         />
       </div>
+
+      <LiveGuideTour open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 };

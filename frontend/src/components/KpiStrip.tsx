@@ -12,7 +12,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({ stats, nodes }) => {
   const blindPct = Math.round(stats.aircraft_blindspot_pct);
 
   return (
-    <section className="kpi-strip" aria-label="Sector telemetry summary">
+    <section className="kpi-strip" aria-label="Sector telemetry summary" data-tour="kpi">
       <div className="kpi-cell">
         <div className="kpi-label">Active nodes</div>
         <div className="kpi-value-row">

@@ -478,7 +478,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       {/* Top-Right Map Layer Panel */}
       <div className="map-hud-topright">
-        <div className="map-layer-panel">
+        <div className="map-layer-panel" data-tour="layers">
           <div className="map-panel-title">
             <Layers size={16} strokeWidth={1.5} className="icon-muted" />
             <span>Map layers</span>

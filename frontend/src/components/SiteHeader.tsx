@@ -106,6 +106,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             <button
               type="button"
               className="btn btn-primary site-header-cta"
+              data-tour="connect"
               onClick={onOpenQr}
             >
               <QrCode size={16} strokeWidth={1.5} />

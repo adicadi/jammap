@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Download, QrCode } from 'lucide-react';
+import { ArrowRight, Compass, Download, QrCode } from 'lucide-react';
 import type { ScenarioName, TacticalState } from '../types';
 import type { AppRoute } from './SiteHeader';
 import {
@@ -20,6 +20,7 @@ interface OverviewPageProps {
   onNavigate: (route: AppRoute) => void;
   onOpenSector: (scenario: ScenarioName) => void;
   onOpenQr: () => void;
+  onStartGuide: () => void;
 }
 
 const LiveCartographicPlate: React.FC<{
@@ -500,6 +501,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   onNavigate,
   onOpenSector,
   onOpenQr,
+  onStartGuide,
 }) => {
   const [cotExcerpt, setCotExcerpt] = useState<string>('');
   const [cotLoading, setCotLoading] = useState<boolean>(true);
@@ -562,6 +564,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <button type="button" className="btn btn-lg" onClick={onOpenQr}>
                   <QrCode size={16} strokeWidth={1.5} />
                   <span>Pair a phone sensor</span>
+                </button>
+              </div>
+
+              <div className="hero-guide-row">
+                <button type="button" className="hero-guide-link" onClick={onStartGuide}>
+                  <Compass size={16} strokeWidth={1.5} className="icon-muted" />
+                  <span>Start guided walkthrough of the live map</span>
+                  <ArrowRight size={16} strokeWidth={1.5} className="icon-muted" />
                 </button>
               </div>
 
