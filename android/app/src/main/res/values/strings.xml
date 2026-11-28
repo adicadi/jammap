@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">JAMMAP Raw GNSS</string>
-    <string name="app_subtitle">EDTH BERLIN 2026 // PASSIVE EW SENSOR NODE</string>
-    <string name="default_server_url">http://192.168.1.118:8000</string>
-    <string name="label_server_url">C2 SERVER URL</string>
-    <string name="label_device_id">NODE / DEVICE ID</string>
-    <string name="btn_start_sensor">START RAW GNSS SENSOR</string>
-    <string name="btn_stop_sensor">STOP SENSOR</string>
-    <string name="label_stealth_mode">Stealth / Store-and-Forward Mode</string>
-    <string name="hint_stealth_mode">Buffer packets locally without RF transmission until safe comms</string>
-    <string name="btn_burst_sync">BURST SYNC NOW</string>
-    <string name="section_telemetry">LIVE RAW RF TELEMETRY</string>
-    <string name="section_constellations">CONSTELLATION BREAKDOWN</string>
-    <string name="status_standby">STANDBY</string>
+    <string name="app_name">Jammap Sensor</string>
+    <string name="app_subtitle">Passive raw GNSS interference collector</string>
+    <string name="default_server_url">https://jammap.vercel.app</string>
+    <string name="label_server_url">Server URL</string>
+    <string name="label_device_id">Device ID</string>
+    <string name="btn_start_sensor">Start raw GNSS sensor</string>
+    <string name="btn_stop_sensor">Stop sensor</string>
+    <string name="label_stealth_mode">Offline store-and-forward mode</string>
+    <string name="hint_stealth_mode">Buffer telemetry locally in JSONL until safe sync</string>
+    <string name="btn_burst_sync">Burst sync now</string>
+    <string name="section_telemetry">Live RF telemetry</string>
+    <string name="section_constellations">Constellations</string>
+    <string name="status_standby">Standby</string>
     <string name="value_na">--</string>
 </resources>

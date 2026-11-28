@@ -28,6 +28,7 @@ class OfflineQueue(context: Context) {
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to enqueue telemetry packet", e)
             }
+            Unit
         }
     }
 
@@ -62,6 +63,7 @@ class OfflineQueue(context: Context) {
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to clear offline queue", e)
             }
+            Unit
         }
     }
 

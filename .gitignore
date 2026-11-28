@@ -21,5 +21,8 @@ venv/
 .gradle/
 local.properties
 *.apk
+!android/releases/*.apk
 *.aab
 *.keystore
+android/app/build/
+android/build/
