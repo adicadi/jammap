@@ -24,19 +24,52 @@ import {
 
 const QUEUE_STORAGE_KEY = 'jammap_store_forward_queue_v1';
 const DEVICE_ID_KEY = 'jammap_pwa_device_id';
-const BERLIN_FALLBACK = { lat: 52.52, lon: 13.405, accuracy_m: 12.0 };
+const LAST_REAL_COORDS_KEY = 'jammap_last_real_coords_v1';
 
 type SimPreset = 'normal' | 'multipath' | 'jamming' | 'spoofing';
+
+interface DeviceCoords {
+  lat: number;
+  lon: number;
+  altitude_m: number;
+  accuracy_m: number;
+  speed_mps: number;
+}
 
 function getOrCreateDeviceId(): string {
   try {
     const saved = localStorage.getItem(DEVICE_ID_KEY);
     if (saved) return saved;
-    const id = `pwa-berlin-${Math.floor(1000 + Math.random() * 9000)}`;
+    const id = `pwa-node-${Math.floor(1000 + Math.random() * 9000)}`;
     localStorage.setItem(DEVICE_ID_KEY, id);
     return id;
   } catch {
-    return 'pwa-berlin-01';
+    return 'pwa-node-01';
+  }
+}
+
+function loadLastRealCoords(): DeviceCoords | null {
+  try {
+    const raw = localStorage.getItem(LAST_REAL_COORDS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DeviceCoords>;
+    if (
+      typeof parsed.lat === 'number' &&
+      typeof parsed.lon === 'number' &&
+      Number.isFinite(parsed.lat) &&
+      Number.isFinite(parsed.lon)
+    ) {
+      return {
+        lat: parsed.lat,
+        lon: parsed.lon,
+        altitude_m: typeof parsed.altitude_m === 'number' ? parsed.altitude_m : 34.0,
+        accuracy_m: typeof parsed.accuracy_m === 'number' ? parsed.accuracy_m : 15.0,
+        speed_mps: typeof parsed.speed_mps === 'number' ? parsed.speed_mps : 0.0,
+      };
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -59,20 +92,11 @@ export const SensorPwa: React.FC = () => {
   const [activePreset, setActivePreset] = useState<SimPreset>('normal');
   const [packetsSent, setPacketsSent] = useState<number>(0);
 
-  const [gpsStatus, setGpsStatus] = useState<'acquiring' | 'locked' | 'fallback'>('acquiring');
-  const [coords, setCoords] = useState<{
-    lat: number;
-    lon: number;
-    altitude_m: number;
-    accuracy_m: number;
-    speed_mps: number;
-  }>({
-    lat: BERLIN_FALLBACK.lat,
-    lon: BERLIN_FALLBACK.lon,
-    altitude_m: 34.0,
-    accuracy_m: BERLIN_FALLBACK.accuracy_m,
-    speed_mps: 0.4,
-  });
+  const [coords, setCoords] = useState<DeviceCoords | null>(loadLastRealCoords);
+  const [gpsStatus, setGpsStatus] = useState<'acquiring' | 'locked' | 'denied' | 'unavailable'>(
+    () => (loadLastRealCoords() ? 'locked' : 'acquiring'),
+  );
+  const [gpsRetryNonce, setGpsRetryNonce] = useState<number>(0);
 
   const [imuSupported, setImuSupported] = useState<boolean>(
     typeof window !== 'undefined' && 'DeviceMotionEvent' in window,
@@ -112,54 +136,69 @@ export const SensorPwa: React.FC = () => {
     }
   }, [queue]);
 
-  // Browser Geolocation watch
+  // Real Device Geolocation: fast network/coarse fix + continuous high-accuracy GPS refinement (zero fake fallback)
   useEffect(() => {
     if (!('geolocation' in navigator)) {
-      setGpsStatus('fallback');
+      setGpsStatus('unavailable');
       return;
     }
 
-    const fallbackTimer = window.setTimeout(() => {
-      setGpsStatus((curr) => (curr === 'acquiring' ? 'fallback' : curr));
-    }, 6000);
+    const applyPosition = (pos: GeolocationPosition) => {
+      const next: DeviceCoords = {
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        altitude_m:
+          pos.coords.altitude != null && Number.isFinite(pos.coords.altitude)
+            ? pos.coords.altitude
+            : 34.0,
+        accuracy_m:
+          pos.coords.accuracy != null &&
+          Number.isFinite(pos.coords.accuracy) &&
+          pos.coords.accuracy >= 0
+            ? pos.coords.accuracy
+            : 12.0,
+        speed_mps:
+          pos.coords.speed != null &&
+          Number.isFinite(pos.coords.speed) &&
+          pos.coords.speed >= 0
+            ? pos.coords.speed
+            : 0.0,
+      };
+      setCoords(next);
+      setGpsStatus('locked');
+      try {
+        localStorage.setItem(LAST_REAL_COORDS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    };
 
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        window.clearTimeout(fallbackTimer);
-        setGpsStatus('locked');
-        setCoords({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-          altitude_m:
-            pos.coords.altitude != null && Number.isFinite(pos.coords.altitude)
-              ? pos.coords.altitude
-              : 34.0,
-          accuracy_m:
-            pos.coords.accuracy != null &&
-            Number.isFinite(pos.coords.accuracy) &&
-            pos.coords.accuracy >= 0
-              ? pos.coords.accuracy
-              : 8.0,
-          speed_mps:
-            pos.coords.speed != null &&
-            Number.isFinite(pos.coords.speed) &&
-            pos.coords.speed >= 0
-              ? pos.coords.speed
-              : 0.5,
-        });
-      },
-      () => {
-        window.clearTimeout(fallbackTimer);
-        setGpsStatus('fallback');
-      },
-      { enableHighAccuracy: true, maximumAge: 4000, timeout: 10000 },
-    );
+    const handleGeoError = (err: GeolocationPositionError) => {
+      if (err.code === err.PERMISSION_DENIED) {
+        setGpsStatus('denied');
+      } else {
+        setGpsStatus((curr) => (curr === 'locked' ? 'locked' : 'unavailable'));
+      }
+    };
+
+    // Stage 1: Quick coarse/Wi-Fi/cell fix so indoor devices lock onto their real city immediately
+    navigator.geolocation.getCurrentPosition(applyPosition, handleGeoError, {
+      enableHighAccuracy: false,
+      maximumAge: 60000,
+      timeout: 15000,
+    });
+
+    // Stage 2: Continuous high-accuracy GPS refinement
+    const watchId = navigator.geolocation.watchPosition(applyPosition, handleGeoError, {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 30000,
+    });
 
     return () => {
-      window.clearTimeout(fallbackTimer);
       navigator.geolocation.clearWatch(watchId);
     };
-  }, []);
+  }, [gpsRetryNonce]);
 
   // DeviceMotion IMU listener
   useEffect(() => {
@@ -202,13 +241,10 @@ export const SensorPwa: React.FC = () => {
     }
   };
 
-  const buildPayload = (preset: SimPreset): TelemetryIn => {
+  const buildPayload = (preset: SimPreset, fix: DeviceCoords): TelemetryIn => {
     const now = new Date().toISOString();
-    // Tiny fallback micro-jitter (~2-3 m) so rapid taps never trigger >80 m/s position-jump spoofing
-    const jitterLat = gpsStatus === 'fallback' ? (Math.random() - 0.5) * 0.00003 : 0;
-    const jitterLon = gpsStatus === 'fallback' ? (Math.random() - 0.5) * 0.00004 : 0;
-    const lat = Number((coords.lat + jitterLat).toFixed(6));
-    const lon = Number((coords.lon + jitterLon).toFixed(6));
+    const lat = Number(fix.lat.toFixed(6));
+    const lon = Number(fix.lon.toFixed(6));
     const baseDelivery = stealthMode ? 'store_forward' : 'live';
 
     switch (preset) {
@@ -219,8 +255,8 @@ export const SensorPwa: React.FC = () => {
           timestamp: now,
           lat,
           lon,
-          altitude_m: coords.altitude_m,
-          accuracy_m: Math.min(coords.accuracy_m, 4.5),
+          altitude_m: fix.altitude_m,
+          accuracy_m: Math.min(fix.accuracy_m, 4.5),
           mean_cn0_dbhz: Number((37.8 + Math.random() * 2.5).toFixed(1)),
           cn0_std_dbhz: 2.8,
           agc_db: -1.4,
@@ -235,7 +271,7 @@ export const SensorPwa: React.FC = () => {
           },
           clock_bias_ns: 95.0,
           clock_bias_jump_ns: 4.0,
-          gnss_speed_mps: coords.speed_mps,
+          gnss_speed_mps: fix.speed_mps,
           imu_speed_mps: imuSpeedMps,
           constellation_divergence_m: 2.1,
           delivery_mode: baseDelivery,
@@ -249,7 +285,7 @@ export const SensorPwa: React.FC = () => {
           timestamp: now,
           lat,
           lon,
-          altitude_m: coords.altitude_m,
+          altitude_m: fix.altitude_m,
           accuracy_m: 18.5,
           mean_cn0_dbhz: Number((20.4 + Math.random() * 2.4).toFixed(1)),
           cn0_std_dbhz: 5.2,
@@ -264,7 +300,7 @@ export const SensorPwa: React.FC = () => {
           },
           clock_bias_ns: 112.0,
           clock_bias_jump_ns: 15.0,
-          gnss_speed_mps: coords.speed_mps,
+          gnss_speed_mps: fix.speed_mps,
           imu_speed_mps: imuSpeedMps,
           constellation_divergence_m: 11.0,
           delivery_mode: baseDelivery,
@@ -278,7 +314,7 @@ export const SensorPwa: React.FC = () => {
           timestamp: now,
           lat,
           lon,
-          altitude_m: coords.altitude_m,
+          altitude_m: fix.altitude_m,
           accuracy_m: 64.0,
           mean_cn0_dbhz: Number((15.2 + Math.random() * 2.5).toFixed(1)),
           cn0_std_dbhz: 1.9,
@@ -294,7 +330,7 @@ export const SensorPwa: React.FC = () => {
           },
           clock_bias_ns: 128.0,
           clock_bias_jump_ns: 18.0,
-          gnss_speed_mps: coords.speed_mps,
+          gnss_speed_mps: fix.speed_mps,
           imu_speed_mps: imuSpeedMps,
           constellation_divergence_m: 6.5,
           delivery_mode: baseDelivery,
@@ -308,7 +344,7 @@ export const SensorPwa: React.FC = () => {
           timestamp: now,
           lat,
           lon,
-          altitude_m: coords.altitude_m,
+          altitude_m: fix.altitude_m,
           accuracy_m: 3.1,
           mean_cn0_dbhz: Number((43.4 + Math.random() * 1.4).toFixed(1)),
           cn0_std_dbhz: 0.45,
@@ -339,7 +375,17 @@ export const SensorPwa: React.FC = () => {
       setActivePreset(preset);
     }
 
-    const payload = buildPayload(preset);
+    if (!coords) {
+      if (!isHeartbeat) {
+        setStatusBanner({
+          tone: 'err',
+          text: 'Waiting for your device’s real GPS location. Enable Location permission and tap Retry GPS lock.',
+        });
+      }
+      return;
+    }
+
+    const payload = buildPayload(preset, coords);
 
     if (stealthMode) {
       setQueue((prev) => [...prev, payload]);
@@ -378,24 +424,23 @@ export const SensorPwa: React.FC = () => {
     }
   };
 
-  // Auto-register phone on live map as soon as GPS locks or fallback activates
+  // Auto-register phone on live map as soon as a real device GPS fix is acquired
   useEffect(() => {
-    if (!autoStream || stealthMode || initialSentRef.current) return;
-    if (gpsStatus === 'acquiring') return;
+    if (!autoStream || stealthMode || initialSentRef.current || !coords) return;
     initialSentRef.current = true;
     void dispatchTelemetry(activePresetRef.current, { isHeartbeat: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gpsStatus, autoStream, stealthMode]);
+  }, [coords, autoStream, stealthMode]);
 
   // Continuous 2.5s keepalive of the currently selected RF preset (never reverts jamming/spoofing to normal)
   useEffect(() => {
-    if (!autoStream || stealthMode) return;
+    if (!autoStream || stealthMode || !coords) return;
     const id = window.setInterval(() => {
       void dispatchTelemetry(activePresetRef.current, { isHeartbeat: true });
     }, 2500);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStream, stealthMode, deviceId, deviceType, coords.lat, coords.lon, activePreset]);
+  }, [autoStream, stealthMode, deviceId, deviceType, coords?.lat, coords?.lon, activePreset]);
 
   // Keep phone screen awake while live streaming & immediately resend when returning to tab / regaining network
   useEffect(() => {
@@ -508,18 +553,20 @@ export const SensorPwa: React.FC = () => {
               className={`tag ${
                 gpsStatus === 'locked'
                   ? 'tag-normal'
-                  : gpsStatus === 'fallback'
-                    ? 'tag-spoofing'
+                  : gpsStatus === 'denied' || gpsStatus === 'unavailable'
+                    ? 'tag-jamming'
                     : ''
               }`}
             >
               <Navigation size={16} strokeWidth={1.5} />
               <span>
                 {gpsStatus === 'locked'
-                  ? 'GPS lock'
-                  : gpsStatus === 'fallback'
-                    ? 'Berlin fallback'
-                    : 'Acquiring GPS'}
+                  ? 'Real GPS lock'
+                  : gpsStatus === 'denied'
+                    ? 'Location blocked'
+                    : gpsStatus === 'unavailable'
+                      ? 'GPS unavailable'
+                      : 'Acquiring real GPS'}
               </span>
             </span>
           </div>
@@ -531,20 +578,32 @@ export const SensorPwa: React.FC = () => {
             <div className="mini-stat">
               <div className="mini-stat-label">Position (WGS84)</div>
               <div className="mini-stat-val" style={{ fontSize: 13, lineHeight: 1.4 }}>
-                {formatCoord(coords.lat, 'lat')}
-                <br />
-                {formatCoord(coords.lon, 'lon')}
+                {coords ? (
+                  <>
+                    {formatCoord(coords.lat, 'lat')}
+                    <br />
+                    {formatCoord(coords.lon, 'lon')}
+                  </>
+                ) : (
+                  <span style={{ color: 'var(--fg-muted)' }}>Waiting for GPS...</span>
+                )}
               </div>
             </div>
 
             <div className="mini-stat">
               <div className="mini-stat-label">Accuracy and GNSS speed</div>
               <div className="mini-stat-val" style={{ fontSize: 13, lineHeight: 1.4 }}>
-                ±{Math.round(coords.accuracy_m)} m
-                <br />
-                <span style={{ color: 'var(--fg-secondary)' }}>
-                  {coords.speed_mps.toFixed(1)} m/s
-                </span>
+                {coords ? (
+                  <>
+                    ±{Math.round(coords.accuracy_m)} m
+                    <br />
+                    <span style={{ color: 'var(--fg-secondary)' }}>
+                      {coords.speed_mps.toFixed(1)} m/s
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ color: 'var(--fg-muted)' }}>—</span>
+                )}
               </div>
             </div>
 
@@ -562,6 +621,21 @@ export const SensorPwa: React.FC = () => {
               </div>
             </div>
           </div>
+
+          {(gpsStatus === 'denied' || gpsStatus === 'unavailable' || !coords) && (
+            <button
+              type="button"
+              className="btn btn-lg"
+              style={{ width: '100%', marginTop: 12 }}
+              onClick={() => {
+                setGpsStatus('acquiring');
+                setGpsRetryNonce((n) => n + 1);
+              }}
+            >
+              <Navigation size={16} strokeWidth={1.5} />
+              <span>Retry real GPS lock</span>
+            </button>
+          )}
 
           {imuSupported && !imuActive && (
             <button
