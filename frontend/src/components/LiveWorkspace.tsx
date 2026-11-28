@@ -4,6 +4,7 @@ import {
   Compass,
   Crosshair,
   Download,
+  FileText,
   MapPin,
   Radio,
   RotateCcw,
@@ -36,6 +37,8 @@ interface LiveWorkspaceProps {
   onSelectScenario: (scenario: ScenarioName) => Promise<void>;
   onInjectThreat: (threatType: ThreatType, lat: number, lon: number, zoom: number) => Promise<void>;
   onUploadCsv: (file: File) => Promise<{ device_id: string; lat: number; lon: number } | null>;
+  onLoadSampleCsv: () => Promise<{ device_id: string; lat: number; lon: number } | null>;
+  onToggleTheme: () => void;
 }
 
 export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
@@ -47,10 +50,15 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
   onSelectScenario,
   onInjectThreat,
   onUploadCsv,
+  onLoadSampleCsv,
+  onToggleTheme,
 }) => {
   const [selected, setSelected] = useState<SelectedEntity>(null);
   const [injectMode, setInjectMode] = useState<ThreatType | null>(null);
   const [injectMenuOpen, setInjectMenuOpen] = useState(false);
+  const [csvMenuOpen, setCsvMenuOpen] = useState(false);
+  const [adsbOnly, setAdsbOnly] = useState(false);
+  const [realOnly, setRealOnly] = useState(false);
   const [flyToRequest, setFlyToRequest] = useState<FlyToRequest | null>(null);
   const [guideOpen, setGuideOpen] = useState<boolean>(() => {
     if (guideTrigger > 0) return true;
@@ -69,6 +77,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const csvMenuRef = useRef<HTMLDivElement | null>(null);
 
   const initialScenarioMeta = SCENARIOS[state.scenario] || SCENARIOS.baltic_kaliningrad;
   const mapCenterRef = useRef<{ lat: number; lon: number; zoom: number }>({
@@ -77,41 +86,82 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
     zoom: initialScenarioMeta.zoom,
   });
 
-  // Close dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
-    if (!injectMenuOpen) return;
+    if (!injectMenuOpen && !csvMenuOpen) return;
     const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setInjectMenuOpen(false);
+      }
+      if (csvMenuRef.current && !csvMenuRef.current.contains(target)) {
+        setCsvMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
-  }, [injectMenuOpen]);
+  }, [injectMenuOpen, csvMenuOpen]);
 
-  // Esc key cancels click-to-inject mode
+  const handleScenarioClick = useCallback(
+    async (sc: ScenarioName) => {
+      setInjectMode(null);
+      setSelected(null);
+      setAdsbOnly(false);
+      const meta = SCENARIOS[sc];
+      if (meta) {
+        mapCenterRef.current = {
+          lat: meta.center[0],
+          lon: meta.center[1],
+          zoom: meta.zoom,
+        };
+      }
+      await onSelectScenario(sc);
+    },
+    [onSelectScenario],
+  );
+
+  // Instrument keyboard shortcuts (1/2/3 sectors, B ADS-B comparator, D Day/Night, R Real phones, G Guide, Esc)
   useEffect(() => {
-    if (!injectMode) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInjectMode(null);
+      if (guideOpen) return;
+      const el = e.target as HTMLElement | null;
+      if (
+        el &&
+        (el.tagName === 'INPUT' ||
+          el.tagName === 'TEXTAREA' ||
+          el.tagName === 'SELECT' ||
+          el.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'escape') {
+        setInjectMode(null);
+        setInjectMenuOpen(false);
+        setCsvMenuOpen(false);
+        return;
+      }
+      if (key === '1' && !switchingScenario) {
+        void handleScenarioClick('baltic_kaliningrad');
+      } else if (key === '2' && !switchingScenario) {
+        void handleScenarioClick('black_sea');
+      } else if (key === '3' && !switchingScenario) {
+        void handleScenarioClick('berlin_live');
+      } else if (key === 'b') {
+        setAdsbOnly((prev) => !prev);
+      } else if (key === 'd') {
+        onToggleTheme();
+      } else if (key === 'r') {
+        setRealOnly((prev) => !prev);
+      } else if (key === 'g') {
+        setGuideOpen(true);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [injectMode]);
-
-  const handleScenarioClick = async (sc: ScenarioName) => {
-    setInjectMode(null);
-    setSelected(null);
-    const meta = SCENARIOS[sc];
-    if (meta) {
-      mapCenterRef.current = {
-        lat: meta.center[0],
-        lon: meta.center[1],
-        zoom: meta.zoom,
-      };
-    }
-    await onSelectScenario(sc);
-  };
+  }, [guideOpen, switchingScenario, handleScenarioClick, onToggleTheme]);
 
   const handleQuickInject = (threatType: ThreatType) => {
     setInjectMode(null);
@@ -135,11 +185,27 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
     e.target.value = '';
     const lastRec = await onUploadCsv(file);
     if (lastRec) {
+      setAdsbOnly(false);
       setSelected({ kind: 'node', id: lastRec.device_id });
       setFlyToRequest({
         lat: lastRec.lat,
         lon: lastRec.lon,
-        zoom: 12,
+        zoom: 13,
+        nonce: Date.now(),
+      });
+    }
+  };
+
+  const handleLoadSampleLog = async () => {
+    setCsvMenuOpen(false);
+    const lastRec = await onLoadSampleCsv();
+    if (lastRec) {
+      setAdsbOnly(false);
+      setSelected({ kind: 'node', id: lastRec.device_id });
+      setFlyToRequest({
+        lat: lastRec.lat,
+        lon: lastRec.lon,
+        zoom: 13,
         nonce: Date.now(),
       });
     }
@@ -240,11 +306,14 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
             <button
               type="button"
               className={`btn ${injectMode ? 'btn-accent' : ''}`}
-              onClick={() => setInjectMenuOpen((v) => !v)}
+              onClick={() => {
+                setCsvMenuOpen(false);
+                setInjectMenuOpen((v) => !v);
+              }}
               aria-expanded={injectMenuOpen}
             >
               <Zap size={16} strokeWidth={1.5} />
-              <span>{injectMode ? `Place ${injectMode}` : 'Inject threat'}</span>
+              <span>{injectMode ? `Place ${injectMode}` : 'Inject'}</span>
               <ChevronDown size={16} strokeWidth={1.5} />
             </button>
 
@@ -339,17 +408,57 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
             onChange={(e) => void handleFileChange(e)}
           />
 
-          <button
-            type="button"
-            className="btn"
-            data-tour="csv"
-            disabled={uploadingCsv}
-            onClick={() => fileInputRef.current?.click()}
-            title="Upload Google Android GNSSLogger raw CSV"
-          >
-            <Upload size={16} strokeWidth={1.5} />
-            <span>{uploadingCsv ? 'Parsing CSV...' : 'Upload GNSSLogger CSV'}</span>
-          </button>
+          <div className="dropdown-anchor" ref={csvMenuRef} data-tour="csv">
+            <button
+              type="button"
+              className="btn"
+              disabled={uploadingCsv}
+              onClick={() => {
+                setInjectMenuOpen(false);
+                setCsvMenuOpen((v) => !v);
+              }}
+              aria-expanded={csvMenuOpen}
+              title="Load bundled Berlin Android GNSSLogger trace or upload a local CSV"
+            >
+              <Upload size={16} strokeWidth={1.5} />
+              <span>{uploadingCsv ? 'Parsing...' : 'GNSS CSV'}</span>
+              <ChevronDown size={16} strokeWidth={1.5} />
+            </button>
+
+            {csvMenuOpen && (
+              <div className="dropdown-menu">
+                <div className="dropdown-section-label">Android GNSSLogger trace</div>
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  disabled={uploadingCsv}
+                  onClick={() => void handleLoadSampleLog()}
+                >
+                  <span className="dropdown-item-left">
+                    <FileText size={16} strokeWidth={1.5} className="icon-muted" />
+                    <span>Load Berlin Android log</span>
+                  </span>
+                  <span className="tag tag-normal">15 epochs</span>
+                </button>
+                <div className="dropdown-divider" />
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  disabled={uploadingCsv}
+                  onClick={() => {
+                    setCsvMenuOpen(false);
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  <span className="dropdown-item-left">
+                    <Upload size={16} strokeWidth={1.5} className="icon-muted" />
+                    <span>Upload local CSV file</span>
+                  </span>
+                  <span className="tag">Local</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -359,14 +468,14 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
             title="Export active emitters as MIL-STD-2525 ATAK Cursor-on-Target XML"
           >
             <Download size={16} strokeWidth={1.5} />
-            <span>Export ATAK CoT</span>
+            <span>ATAK CoT</span>
           </button>
 
           <button
             type="button"
             className="btn"
             onClick={() => setGuideOpen(true)}
-            title="Open interactive live map walkthrough"
+            title="Open interactive live map walkthrough (G)"
           >
             <Compass size={16} strokeWidth={1.5} />
             <span>Guide</span>
@@ -388,7 +497,11 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
             aircraftLayer={state.aircraft_layer}
             selected={selected}
             injectMode={injectMode}
+            adsbOnly={adsbOnly}
+            realOnly={realOnly}
             flyToRequest={flyToRequest}
+            onToggleAdsbOnly={setAdsbOnly}
+            onToggleRealOnly={setRealOnly}
             onSelectNode={(id) => setSelected({ kind: 'node', id })}
             onSelectEmitter={(id) => setSelected({ kind: 'emitter', id })}
             onCancelInject={() => setInjectMode(null)}

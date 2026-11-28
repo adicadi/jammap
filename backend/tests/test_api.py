@@ -146,6 +146,19 @@ def test_upload_gnsslogger_multipart_and_raw():
         assert r2.status_code == 200
         assert r2.json()["epochs_ingested"] == 15
 
+        # One-click bundled sample endpoint (for Vercel / judge demos)
+        r3 = client.post("/api/load-sample-gnsslogger?device_id=PIXEL-SAMPLE-01")
+        assert r3.status_code == 200
+        b3 = r3.json()
+        assert b3["epochs_ingested"] == 15
+        assert b3["summary"]["classifications"]["multipath"] == 4
+        assert b3["summary"]["classifications"]["jamming"] == 6
+        state = client.get("/api/state").json()
+        sample_node = next(
+            (n for n in state["nodes"] if n["device_id"] == "PIXEL-SAMPLE-01"), None
+        )
+        assert sample_node is not None and sample_node["is_real_hardware"] is True
+
 
 def test_berlin_live_inject_cot_geojson_and_ws():
     with TestClient(app) as client:

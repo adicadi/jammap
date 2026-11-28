@@ -2247,3 +2247,176 @@ select {
   border-top: 1px solid var(--line);
   background-color: var(--surface);
 }
+
+/* ── Overview Hero Blink Comparator Controls ── */
+.chart-plate-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plate-blink-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+.plate-blink-lamps {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plate-lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fg);
+  background-color: transparent;
+}
+
+.plate-lamp.active {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.plate-blink-btn {
+  border: 0;
+  background: transparent;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 140ms var(--ease);
+}
+
+.plate-blink-btn:hover {
+  color: var(--accent-ink);
+}
+
+/* ── Live Map ADS-B Comparator Pill & Keycap Legend ── */
+.comparator-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  box-shadow: var(--shadow-sm);
+}
+
+.comparator-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+.comparator-btn:hover {
+  color: var(--fg);
+  background-color: var(--surface-2);
+}
+
+.comparator-btn.active {
+  background-color: var(--fg);
+  color: var(--bg);
+}
+
+.blindspot-banner {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-control);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-float);
+}
+
+.map-hud-bottomright {
+  position: absolute;
+  right: 12px;
+  bottom: 28px;
+  z-index: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  font-size: 11px;
+  color: var(--fg-secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.kbd-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* ── Projector-Safe 1280px–1360px Toolbar & KPI Polish ── */
+@media (max-width: 1360px) {
+  .live-toolbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .toolbar-actions {
+    gap: 6px;
+  }
+
+  .live-toolbar .btn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .live-toolbar .segmented-btn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .kpi-cell {
+    padding: 6px 10px;
+  }
+
+  .kpi-value {
+    font-size: 18px;
+  }
+
+  .kpi-sub {
+    font-size: 11px;
+  }
+
+  .right-rail {
+    width: 320px;
+    min-width: 300px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .map-hud-bottomright {
+    display: none;
+  }
+}

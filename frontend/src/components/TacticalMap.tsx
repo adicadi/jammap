@@ -42,12 +42,27 @@ interface TacticalMapProps {
   aircraftLayer: AircraftZone[];
   selected: SelectedEntity;
   injectMode: ThreatType | null;
+  adsbOnly: boolean;
+  realOnly: boolean;
   flyToRequest: FlyToRequest | null;
+  onToggleAdsbOnly: (adsbOnly: boolean) => void;
+  onToggleRealOnly: (realOnly: boolean) => void;
   onSelectNode: (nodeId: string) => void;
   onSelectEmitter: (emitterId: string) => void;
   onCancelInject: () => void;
   onMapInjectClick: (lat: number, lon: number) => void;
   onCenterChange: (center: { lat: number; lon: number; zoom: number }) => void;
+}
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export const TacticalMap: React.FC<TacticalMapProps> = ({
@@ -58,7 +73,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   aircraftLayer,
   selected,
   injectMode,
+  adsbOnly,
+  realOnly,
   flyToRequest,
+  onToggleAdsbOnly,
+  onToggleRealOnly,
   onSelectNode,
   onSelectEmitter,
   onCancelInject,
@@ -70,6 +89,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const chartTileRef = useRef<L.TileLayer | null>(null);
   const satTileRef = useRef<L.TileLayer | null>(null);
   const aircraftGroupRef = useRef<L.LayerGroup | null>(null);
+  const vectorGroupRef = useRef<L.LayerGroup | null>(null);
   const emitterGroupRef = useRef<L.LayerGroup | null>(null);
   const nodeGroupRef = useRef<L.LayerGroup | null>(null);
 
@@ -126,6 +146,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     satTileRef.current = satTiles;
 
     aircraftGroupRef.current = L.layerGroup().addTo(map);
+    vectorGroupRef.current = L.layerGroup().addTo(map);
     emitterGroupRef.current = L.layerGroup().addTo(map);
     nodeGroupRef.current = L.layerGroup().addTo(map);
 
@@ -161,6 +182,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       chartTileRef.current = null;
       satTileRef.current = null;
       aircraftGroupRef.current = null;
+      vectorGroupRef.current = null;
       emitterGroupRef.current = null;
       nodeGroupRef.current = null;
     };
@@ -217,7 +239,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     const group = aircraftGroupRef.current;
     if (!group) return;
     group.clearLayers();
-    if (!layers.aircraft) return;
+    if (!layers.aircraft && !adsbOnly) return;
 
     const palette = getDataPalette(theme);
 
@@ -255,14 +277,56 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       });
       L.marker([zone.lat, zone.lon], { icon: labelIcon, interactive: false }).addTo(group);
     });
-  }, [aircraftLayer, layers.aircraft, theme]);
+  }, [aircraftLayer, layers.aircraft, adsbOnly, theme]);
+
+  // Render Triangulation Bearing Vectors for selected emitter
+  useEffect(() => {
+    const group = vectorGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (adsbOnly || !layers.emitters || selected?.kind !== 'emitter') return;
+
+    const em = emitters.find((e) => e.id === selected.id);
+    if (!em) return;
+
+    const palette = getDataPalette(theme);
+    const color = getThreatColor(em.threat_type, theme);
+
+    em.node_ids.forEach((nodeId) => {
+      const node = nodes.find((n) => n.device_id === nodeId);
+      if (!node) return;
+      const distM = haversineMeters(em.estimated_lat, em.estimated_lon, node.lat, node.lon);
+      const line = L.polyline(
+        [
+          [em.estimated_lat, em.estimated_lon],
+          [node.lat, node.lon],
+        ],
+        {
+          color,
+          weight: 1.35,
+          opacity: 0.78,
+          dashArray: '4 4',
+        },
+      );
+      line.bindTooltip(
+        `<div style="font-weight:500;">Triangulation bearing · ${em.id} → ${node.device_id}</div>` +
+          `<div class="mono" style="font-size:11px;color:${palette.fgSecondary};margin-top:2px;">Range ${formatDistance(distM)} · C/N0 ${node.mean_cn0_dbhz.toFixed(1)} dB-Hz${node.agc_delta_db != null ? ` · AGC ${formatSigned(node.agc_delta_db)} dB` : ''}</div>`,
+        {
+          sticky: true,
+          className: 'chart-tooltip',
+          direction: 'top',
+        },
+      );
+      line.addTo(group);
+    });
+  }, [emitters, nodes, selected, layers.emitters, adsbOnly, theme]);
 
   // Render Triangulated Emitters + CEP + Affected Radius
   useEffect(() => {
     const group = emitterGroupRef.current;
     if (!group) return;
     group.clearLayers();
-    if (!layers.emitters) return;
+    if (adsbOnly || !layers.emitters) return;
 
     const palette = getDataPalette(theme);
 
@@ -352,23 +416,28 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       marker.addTo(group);
     });
-  }, [emitters, layers.emitters, selected, onSelectEmitter, theme]);
+  }, [emitters, layers.emitters, adsbOnly, selected, onSelectEmitter, theme]);
 
   // Render Sensor Nodes
   useEffect(() => {
     const group = nodeGroupRef.current;
     if (!group) return;
     group.clearLayers();
-    if (!layers.nodes) return;
+    if (adsbOnly || !layers.nodes) return;
 
     const palette = getDataPalette(theme);
-
-    const visibleNodes = layers.realOnly ? nodes.filter((n) => isHardwareNode(n)) : nodes;
+    const activeEmitterNodeIds = new Set(
+      selected?.kind === 'emitter'
+        ? emitters.find((e) => e.id === selected.id)?.node_ids ?? []
+        : [],
+    );
+    const visibleNodes = realOnly ? nodes.filter((n) => isHardwareNode(n)) : nodes;
 
     visibleNodes.forEach((node) => {
       const color = getClassificationColor(node.classification, theme);
       const isHw = isHardwareNode(node);
       const isSelected = selected?.kind === 'node' && selected.id === node.device_id;
+      const isCorroborating = activeEmitterNodeIds.has(node.device_id);
 
       const agcLabel =
         node.agc_delta_db != null ? `${formatSigned(node.agc_delta_db)} dB` : 'N/A';
@@ -414,9 +483,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         marker.addTo(group);
       } else {
         const marker = L.circleMarker([node.lat, node.lon], {
-          radius: isSelected ? 7.5 : node.classification === 'normal' ? 4.5 : 5.5,
-          color: isSelected ? palette.fg : palette.surface,
-          weight: isSelected ? 2 : 1.25,
+          radius: isSelected ? 7.5 : isCorroborating ? 6.5 : node.classification === 'normal' ? 4.5 : 5.5,
+          color: isSelected || isCorroborating ? palette.fg : palette.surface,
+          weight: isSelected ? 2 : isCorroborating ? 1.8 : 1.25,
           fillColor: color,
           fillOpacity: node.classification === 'normal' ? 0.85 : 0.96,
         });
@@ -436,16 +505,17 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         marker.addTo(group);
       }
     });
-  }, [nodes, layers.nodes, layers.realOnly, selected, onSelectNode, theme]);
+  }, [nodes, emitters, layers.nodes, realOnly, adsbOnly, selected, onSelectNode, theme]);
 
   const realHardwareCount = nodes.filter((n) => isHardwareNode(n)).length;
+  const hiddenByAdsbCount = emitters.filter((e) => !e.aircraft_visible).length;
   const palette = getDataPalette(theme);
 
   return (
     <div className={`map-stage ${injectMode ? 'inject-crosshair' : ''}`}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 
-      {/* Top-Left Coordinate Readout & Placement Banner */}
+      {/* Top-Left Coordinate Readout, ADS-B Blink Comparator & Placement Banner */}
       <div className="map-hud-topleft">
         <div className="coord-readout">
           <span style={{ color: 'var(--fg)', fontWeight: 500 }}>
@@ -458,6 +528,48 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               : 'Move pointer for WGS84'}
           </span>
         </div>
+
+        <div
+          className="comparator-pill"
+          role="group"
+          aria-label="Compare Aircraft ADS-B against Jammap ground layer"
+        >
+          <button
+            type="button"
+            className={`comparator-btn ${adsbOnly ? 'active' : ''}`}
+            onClick={() => onToggleAdsbOnly(true)}
+          >
+            Aircraft ADS-B only
+          </button>
+          <button
+            type="button"
+            className={`comparator-btn ${!adsbOnly ? 'active' : ''}`}
+            onClick={() => onToggleAdsbOnly(false)}
+          >
+            Jammap ground layer
+          </button>
+          <span className="keycap" title="Press B to flip views">
+            B
+          </span>
+        </div>
+
+        {adsbOnly && (
+          <div className="blindspot-banner">
+            <span>
+              {hiddenByAdsbCount > 0
+                ? `${hiddenByAdsbCount} ground ${hiddenByAdsbCount === 1 ? 'emitter' : 'emitters'} invisible in ADS-B view`
+                : 'Showing high-altitude aircraft ADS-B layer only (>10,000 ft)'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{ height: 24, padding: '0 8px' }}
+              onClick={() => onToggleAdsbOnly(false)}
+            >
+              Reveal Jammap
+            </button>
+          </div>
+        )}
 
         {injectMode && (
           <div className="inject-banner">
@@ -501,14 +613,14 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
           <label
             className="layer-toggle-row"
-            title="Hide simulated fleet traffic and show only real paired phones or uploaded Android GNSSLogger traces"
+            title="Hide simulated fleet traffic and show only real paired phones or uploaded Android GNSSLogger traces (Shortcut: R)"
           >
             <span className="layer-toggle-left">
               <input
                 type="checkbox"
                 className="layer-toggle-checkbox"
-                checked={layers.realOnly}
-                onChange={(e) => setLayers((prev) => ({ ...prev, realOnly: e.target.checked }))}
+                checked={realOnly}
+                onChange={(e) => onToggleRealOnly(e.target.checked)}
               />
               <span>Real phones only</span>
             </span>
@@ -615,6 +727,30 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             }}
           />
           <span>Aircraft ADS-B</span>
+        </span>
+      </div>
+
+      {/* Bottom-Right Instrument Keyboard Shortcuts */}
+      <div className="map-hud-bottomright" aria-label="Keyboard shortcuts">
+        <span className="kbd-legend-item">
+          <span className="keycap">1–3</span>
+          <span>Sector</span>
+        </span>
+        <span className="kbd-legend-item">
+          <span className="keycap">B</span>
+          <span>ADS-B flip</span>
+        </span>
+        <span className="kbd-legend-item">
+          <span className="keycap">D</span>
+          <span>Day/Night</span>
+        </span>
+        <span className="kbd-legend-item">
+          <span className="keycap">R</span>
+          <span>Real only</span>
+        </span>
+        <span className="kbd-legend-item">
+          <span className="keycap">G</span>
+          <span>Guide</span>
         </span>
       </div>
     </div>

@@ -30,6 +30,22 @@ const LiveCartographicPlate: React.FC<{
 }> = ({ state, theme, onOpenLive }) => {
   const palette = getDataPalette(theme);
   const scenarioMeta = SCENARIOS[state.scenario] || SCENARIOS.baltic_kaliningrad;
+  const [plateMode, setPlateMode] = useState<'jammap' | 'adsb'>('jammap');
+  const [blinkPaused, setBlinkPaused] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  });
+
+  useEffect(() => {
+    if (blinkPaused || state.emitters.length === 0) return;
+    const id = window.setInterval(() => {
+      setPlateMode((prev) => (prev === 'jammap' ? 'adsb' : 'jammap'));
+    }, 1850);
+    return () => window.clearInterval(id);
+  }, [blinkPaused, state.emitters.length]);
+
+  const showGround = plateMode === 'jammap';
+  const missedCount = state.emitters.filter((e) => !e.aircraft_visible).length;
 
   const W = 520;
   const H = 376;
@@ -99,18 +115,25 @@ const LiveCartographicPlate: React.FC<{
   const gridRows = [0, 0.25, 0.5, 0.75, 1];
 
   return (
-    <button
-      type="button"
-      className="chart-plate"
-      onClick={onOpenLive}
-      aria-label={`Open live map for ${scenarioMeta.sectorTitle}`}
-    >
-      <div className="chart-plate-top">
-        <span>Plate 01 · Live sector plot</span>
-        <span>
-          {state.nodes.length} nodes · {state.emitters.length} emitters
-        </span>
-      </div>
+    <div className="chart-plate-wrap">
+      <button
+        type="button"
+        className="chart-plate"
+        onClick={onOpenLive}
+        aria-label={`Open live map for ${scenarioMeta.sectorTitle}`}
+      >
+        <div className="chart-plate-top">
+          <span>
+            {showGround
+              ? 'Plate B · Jammap ground layer'
+              : 'Plate A · Aircraft ADS-B only (>10k ft)'}
+          </span>
+          <span style={{ color: showGround ? palette.jammingInk : palette.fgMuted }}>
+            {showGround
+              ? `${state.nodes.length} nodes · ${state.emitters.length} emitters`
+              : `${missedCount} ground ${missedCount === 1 ? 'emitter' : 'emitters'} invisible`}
+          </span>
+        </div>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
@@ -218,83 +241,136 @@ const LiveCartographicPlate: React.FC<{
           );
         })}
 
-        {/* Corroborating sensor nodes */}
-        {state.nodes.map((node) => {
-          const cx = toX(node.lon);
-          const cy = toY(node.lat);
-          const color = getClassificationColor(node.classification, theme);
-          const r = node.classification === 'normal' ? 3.2 : 4.2;
-          return (
-            <circle
-              key={node.device_id}
-              cx={cx}
-              cy={cy}
-              r={r}
-              fill={color}
-              stroke={palette.bg}
-              strokeWidth="1"
-            />
-          );
-        })}
+        {/* Corroborating sensor nodes + triangulation bearings (Plate B: Jammap ground layer) */}
+        {showGround &&
+          state.emitters.map((em) => {
+            const ex = toX(em.estimated_lon);
+            const ey = toY(em.estimated_lat);
+            const color = getThreatColor(em.threat_type, theme);
+            return em.node_ids.slice(0, 6).map((nid) => {
+              const targetNode = state.nodes.find((n) => n.device_id === nid);
+              if (!targetNode) return null;
+              return (
+                <line
+                  key={`vec-${em.id}-${nid}`}
+                  x1={ex}
+                  y1={ey}
+                  x2={toX(targetNode.lon)}
+                  y2={toY(targetNode.lat)}
+                  stroke={color}
+                  strokeWidth="0.9"
+                  strokeDasharray="2 3"
+                  strokeOpacity="0.45"
+                />
+              );
+            });
+          })}
+
+        {showGround &&
+          state.nodes.map((node) => {
+            const cx = toX(node.lon);
+            const cy = toY(node.lat);
+            const color = getClassificationColor(node.classification, theme);
+            const r = node.classification === 'normal' ? 3.2 : 4.2;
+            return (
+              <circle
+                key={node.device_id}
+                cx={cx}
+                cy={cy}
+                r={r}
+                fill={color}
+                stroke={palette.bg}
+                strokeWidth="1"
+              />
+            );
+          })}
 
         {/* Triangulated emitters + CEP */}
-        {state.emitters.map((em) => {
-          const cx = toX(em.estimated_lon);
-          const cy = toY(em.estimated_lat);
-          const color = getThreatColor(em.threat_type, theme);
-          const affectedR = metersToPx(em.affected_radius_m);
-          const cepR = Math.max(10, Math.min(36, metersToPx(em.cep_radius_m)));
-          return (
-            <g key={em.id}>
-              <circle
-                cx={cx}
-                cy={cy}
-                r={affectedR}
-                fill={color}
-                fillOpacity="0.06"
-                stroke={color}
-                strokeWidth="1"
-                strokeDasharray="3 4"
-                strokeOpacity="0.65"
-              />
-              <circle
-                cx={cx}
-                cy={cy}
-                r={cepR}
-                fill={color}
-                fillOpacity="0.14"
-                stroke={color}
-                strokeWidth="1.25"
-              />
-              <line x1={cx - 10} y1={cy} x2={cx - 4} y2={cy} stroke={color} strokeWidth="1.2" />
-              <line x1={cx + 4} y1={cy} x2={cx + 10} y2={cy} stroke={color} strokeWidth="1.2" />
-              <line x1={cx} y1={cy - 10} x2={cx} y2={cy - 4} stroke={color} strokeWidth="1.2" />
-              <line x1={cx} y1={cy + 4} x2={cx} y2={cy + 10} stroke={color} strokeWidth="1.2" />
-              <circle cx={cx} cy={cy} r="2.5" fill={color} />
-              <text
-                x={cx + 12}
-                y={cy - 6}
-                fill={palette.fg}
-                fontSize="10"
-                fontWeight="500"
-                fontFamily="IBM Plex Mono, monospace"
-              >
-                {em.id} · ±{formatDistance(em.cep_radius_m)}
-              </text>
-              {!em.aircraft_visible && (
+        {showGround &&
+          state.emitters.map((em) => {
+            const cx = toX(em.estimated_lon);
+            const cy = toY(em.estimated_lat);
+            const color = getThreatColor(em.threat_type, theme);
+            const affectedR = metersToPx(em.affected_radius_m);
+            const cepR = Math.max(10, Math.min(36, metersToPx(em.cep_radius_m)));
+            return (
+              <g key={em.id}>
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={affectedR}
+                  fill={color}
+                  fillOpacity="0.06"
+                  stroke={color}
+                  strokeWidth="1"
+                  strokeDasharray="3 4"
+                  strokeOpacity="0.65"
+                />
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={cepR}
+                  fill={color}
+                  fillOpacity="0.14"
+                  stroke={color}
+                  strokeWidth="1.25"
+                />
+                <line x1={cx - 10} y1={cy} x2={cx - 4} y2={cy} stroke={color} strokeWidth="1.2" />
+                <line x1={cx + 4} y1={cy} x2={cx + 10} y2={cy} stroke={color} strokeWidth="1.2" />
+                <line x1={cx} y1={cy - 10} x2={cx} y2={cy - 4} stroke={color} strokeWidth="1.2" />
+                <line x1={cx} y1={cy + 4} x2={cx} y2={cy + 10} stroke={color} strokeWidth="1.2" />
+                <circle cx={cx} cy={cy} r="2.5" fill={color} />
                 <text
                   x={cx + 12}
-                  y={cy + 7}
-                  fill={palette.jammingInk}
-                  fontSize="9"
+                  y={cy - 6}
+                  fill={palette.fg}
+                  fontSize="10"
+                  fontWeight="500"
                   fontFamily="IBM Plex Mono, monospace"
                 >
-                  Missed by ADS-B
+                  {em.id} · ±{formatDistance(em.cep_radius_m)}
                 </text>
-              )}
-            </g>
-          );
-        })}
+                {!em.aircraft_visible && (
+                  <text
+                    x={cx + 12}
+                    y={cy + 7}
+                    fill={palette.jammingInk}
+                    fontSize="9"
+                    fontFamily="IBM Plex Mono, monospace"
+                  >
+                    Missed by ADS-B
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
+        {/* Plate A blind-spot watermark when comparing aircraft-only view */}
+        {!showGround && missedCount > 0 && (
+          <g>
+            <rect
+              x={pad.left + 12}
+              y={pad.top + plotH - 36}
+              width={plotW - 24}
+              height={24}
+              fill={palette.surface}
+              stroke={palette.lineStrong}
+              strokeWidth="1"
+            />
+            <text
+              x={pad.left + plotW / 2}
+              y={pad.top + plotH - 20}
+              textAnchor="middle"
+              fill={palette.jammingInk}
+              fontSize="10"
+              fontWeight="500"
+              fontFamily="IBM Plex Mono, monospace"
+            >
+              Aircraft ADS-B view: {missedCount} ground-level hostile{' '}
+              {missedCount === 1 ? 'emitter' : 'emitters'} completely invisible
+            </text>
+          </g>
+        )}
       </svg>
 
       <div className="chart-plate-caption">
@@ -307,6 +383,36 @@ const LiveCartographicPlate: React.FC<{
         </span>
       </div>
     </button>
+
+    <div className="plate-blink-bar">
+      <div className="plate-blink-lamps">
+        <span className={`plate-lamp ${!showGround ? 'active' : ''}`} />
+        <span className={`plate-lamp ${showGround ? 'active' : ''}`} />
+        <span className="mono" style={{ fontSize: 12, color: 'var(--fg-secondary)' }}>
+          {showGround ? 'Showing Jammap ground layer' : 'Showing aircraft ADS-B blind spot'}
+        </span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <button
+          type="button"
+          className="plate-blink-btn"
+          onClick={() => {
+            setBlinkPaused(true);
+            setPlateMode((prev) => (prev === 'jammap' ? 'adsb' : 'jammap'));
+          }}
+        >
+          Swap plate
+        </button>
+        <button
+          type="button"
+          className="plate-blink-btn"
+          onClick={() => setBlinkPaused((p) => !p)}
+        >
+          {blinkPaused ? 'Resume blink' : 'Pause'}
+        </button>
+      </div>
+    </div>
+  </div>
   );
 };
 

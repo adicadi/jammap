@@ -211,21 +211,9 @@ async def post_sync_batch(payload: SyncBatchRequest) -> SyncBatchResponse:
     )
 
 
-@app.post("/api/upload-gnsslogger", response_model=UploadGnssLoggerResponse)
-async def post_upload_gnsslogger(
-    request: Request,
-    file: Optional[UploadFile] = File(default=None),
-    device_id: str = Query(default="android-gnsslogger-01"),
+async def _ingest_gnsslogger_text(
+    csv_text: str, device_id: str
 ) -> UploadGnssLoggerResponse:
-    """Ingest a Google Android GNSSLogger CSV via multipart file upload or raw text body."""
-    csv_text = ""
-    if file is not None:
-        raw_bytes = await file.read()
-        csv_text = raw_bytes.decode("utf-8", errors="replace")
-    else:
-        raw_bytes = await request.body()
-        csv_text = raw_bytes.decode("utf-8", errors="replace")
-
     if not csv_text.strip():
         raise HTTPException(
             status_code=400,
@@ -263,6 +251,43 @@ async def post_upload_gnsslogger(
         summary=summary,
         records=records,
     )
+
+
+@app.post("/api/upload-gnsslogger", response_model=UploadGnssLoggerResponse)
+async def post_upload_gnsslogger(
+    request: Request,
+    file: Optional[UploadFile] = File(default=None),
+    device_id: str = Query(default="android-gnsslogger-01"),
+) -> UploadGnssLoggerResponse:
+    """Ingest a Google Android GNSSLogger CSV via multipart file upload or raw text body."""
+    csv_text = ""
+    if file is not None:
+        raw_bytes = await file.read()
+        csv_text = raw_bytes.decode("utf-8", errors="replace")
+    else:
+        raw_bytes = await request.body()
+        csv_text = raw_bytes.decode("utf-8", errors="replace")
+
+    return await _ingest_gnsslogger_text(csv_text=csv_text, device_id=device_id)
+
+
+@app.post("/api/load-sample-gnsslogger", response_model=UploadGnssLoggerResponse)
+async def post_load_sample_gnsslogger(
+    device_id: str = Query(default="PIXEL-BERLIN-LOG"),
+) -> UploadGnssLoggerResponse:
+    """One-click ingest of the bundled 15-epoch Berlin Android GNSSLogger field trace."""
+    sample_path = (
+        Path(__file__).resolve().parent.parent
+        / "sample_data"
+        / "berlin_field_test_gnsslogger.csv"
+    )
+    if not sample_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Bundled Berlin GNSSLogger sample CSV not found on server.",
+        )
+    csv_text = sample_path.read_text(encoding="utf-8", errors="replace")
+    return await _ingest_gnsslogger_text(csv_text=csv_text, device_id=device_id)
 
 
 @app.post("/api/scenario/inject", response_model=TacticalState)

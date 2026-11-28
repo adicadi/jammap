@@ -87,6 +87,17 @@ export async function fetchEmitterCot(emitterId: string): Promise<string> {
   return res.text();
 }
 
+export async function loadSampleGnssLogger(): Promise<GnssLoggerUploadResponse> {
+  const res = await fetch('/api/load-sample-gnsslogger', {
+    method: 'POST',
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(text || `Failed to load sample GNSSLogger CSV (${res.status})`);
+  }
+  return res.json();
+}
+
 export async function fetchAllCot(): Promise<string> {
   const res = await fetch('/api/cot', { cache: 'no-store' });
   if (!res.ok) {

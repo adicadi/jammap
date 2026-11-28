@@ -4,6 +4,7 @@ import {
   fetchState,
   getLiveWsUrl,
   injectThreat,
+  loadSampleGnssLogger,
   switchScenario,
   uploadGnssLogger,
 } from './api/client';
@@ -298,6 +299,31 @@ export default function App() {
     [pushToast, refreshState],
   );
 
+  const handleLoadSampleCsv = useCallback(async () => {
+    setUploadingCsv(true);
+    try {
+      const res = await loadSampleGnssLogger();
+      await refreshState();
+      const epochs = res.epochs_ingested ?? res.records?.length ?? 0;
+      const lastRec =
+        res.records && res.records.length > 0
+          ? res.records[res.records.length - 1]
+          : null;
+      pushToast(`Loaded Berlin Android field trace (${epochs} epochs: nominal, multipath, jamming)`);
+      return lastRec
+        ? { device_id: lastRec.device_id, lat: lastRec.lat, lon: lastRec.lon }
+        : null;
+    } catch (err: unknown) {
+      pushToast(
+        err instanceof Error ? err.message : 'Failed to load sample GNSSLogger CSV',
+        true,
+      );
+      return null;
+    } finally {
+      setUploadingCsv(false);
+    }
+  }, [pushToast, refreshState]);
+
   const handleStartLiveGuide = useCallback(() => {
     setGuideTrigger((n) => n + 1);
     navigate('/live');
@@ -339,6 +365,8 @@ export default function App() {
           onSelectScenario={handleSelectScenario}
           onInjectThreat={handleInjectThreat}
           onUploadCsv={handleUploadCsv}
+          onLoadSampleCsv={handleLoadSampleCsv}
+          onToggleTheme={toggleTheme}
         />
       )}
 

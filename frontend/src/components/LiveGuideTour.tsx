@@ -25,15 +25,15 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     target: 'layers',
-    title: 'Map layers and basemap',
-    body: 'Toggle sensor nodes, filter to Real phones only for live hardware demos, show localized emitters with CEP accuracy circles, compare against the dashed Aircraft ADS-B (>10k ft) overlay, or switch between Chart and Satellite.',
-    tip: 'Uncheck and recheck Aircraft ADS-B (>10k ft) to reveal emitters invisible to high-altitude maps.',
+    title: 'Map layers and ADS-B comparator',
+    body: 'Press B or use the top-left comparator to flip between Aircraft ADS-B only and the Jammap ground layer. Here you can also filter to Real phones only, toggle CEP circles, or switch between Chart and Satellite.',
+    tip: 'Press B in Baltic and Kaliningrad to watch two hidden coastal emitters snap into view.',
   },
   {
     target: 'feed',
-    title: 'Emitters and live alerts',
-    body: 'Lists every localized emitter with WGS84 coordinates, CEP radius, estimated ERP in watts, corroborating node count, and Missed by ADS-B status. Switch to Alerts for the live detection log.',
-    tip: 'Click any emitter card or map marker to open the Signal Forensics drawer with C/N0 vs. AGC charts.',
+    title: 'Emitters, bearings, and alerts',
+    body: 'Lists every localized emitter with WGS84 coordinates, CEP radius, estimated ERP in watts, corroborating node count, and Missed by ADS-B status. Selecting an emitter draws dashed triangulation bearing lines to every corroborating sensor node.',
+    tip: 'Click any emitter or map dot to inspect C/N0 vs. AGC forensics and live CoT XML.',
   },
   {
     target: 'inject',
@@ -44,8 +44,8 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: 'csv',
     title: 'Real Android GNSSLogger CSV',
-    body: 'Upload raw chipset measurements recorded with Google Play GNSSLogger (or our bundled Berlin field log) to run real hardware Cn0DbHz, AgcDb, and constellation data through the classifier.',
-    tip: 'Each 1-second epoch is plotted in the forensics timeline so you can verify multipath vs. jamming.',
+    body: 'Click Load Berlin Android log for an instant 15-epoch hardware trace (nominal, multipath, and jamming) with zero file setup—or upload any raw CSV recorded on Android with Google Play GNSSLogger.',
+    tip: 'The chart automatically flies to Berlin and opens the RF forensics timeline for the trace.',
   },
   {
     target: 'cot',
