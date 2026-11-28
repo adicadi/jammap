@@ -26,13 +26,13 @@ from .geolocation import haversine_m
 from .models import AircraftZone, LiveAircraft, ScenarioName, utc_now_iso
 
 SECTOR_QUERY: Dict[ScenarioName, Tuple[float, float, int]] = {
-    "baltic_kaliningrad": (54.70, 20.50, 230),
+    "baltic_kaliningrad": (54.70, 20.50, 250),
     "black_sea": (44.60, 33.50, 250),
-    "berlin_live": (52.52, 13.405, 85),
+    "berlin_live": (52.52, 13.405, 180),
 }
 
 CACHE_TTL_SEC = 18.0
-MAX_AIRCRAFT_PER_SECTOR = 65
+MAX_AIRCRAFT_PER_SECTOR = 100
 USER_AGENT = "JAMMAP-EW/1.0 (+https://jammap-silk.vercel.app)"
 
 

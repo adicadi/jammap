@@ -46,6 +46,7 @@ interface TacticalMap3DProps {
   realOnly: boolean;
   flyToRequest: FlyToRequest | null;
   flightTrailsRef: React.MutableRefObject<Map<string, [number, number][]>>;
+  compact?: boolean;
   onSelectNode: (nodeId: string) => void;
   onSelectEmitter: (emitterId: string) => void;
   onMapInjectClick: (lat: number, lon: number) => void;
@@ -109,6 +110,7 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
   realOnly,
   flyToRequest,
   flightTrailsRef,
+  compact = false,
   onSelectNode,
   onSelectEmitter,
   onMapInjectClick,
@@ -153,6 +155,7 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
       pitch: 58,
       bearing: -16,
       maxPitch: 75,
+      scrollZoom: !compact,
       canvasContextAttributes: { antialias: true },
       attributionControl: false,
       style: {
@@ -324,7 +327,9 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
       },
     });
 
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+    if (!compact) {
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+    }
 
     map.on('load', () => {
       loadedRef.current = true;
@@ -779,7 +784,12 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 
       {/* Interactive 3D Camera Controls Pill (Trackpad-friendly orbit & tilt) */}
-      <div className="map3d-controls-pill" role="toolbar" aria-label="3D camera controls">
+      <div
+        className="map3d-controls-pill"
+        style={compact ? { bottom: 12 } : undefined}
+        role="toolbar"
+        aria-label="3D camera controls"
+      >
         <button
           type="button"
           className="map3d-ctrl-btn"
