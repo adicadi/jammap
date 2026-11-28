@@ -5,6 +5,7 @@ import {
   Download,
   MapPin,
   Radio,
+  RotateCcw,
   ShieldAlert,
   Upload,
   Zap,
@@ -290,6 +291,23 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
                     <span>Click map to place spoofer</span>
                   </span>
                   <MapPin size={16} strokeWidth={1.5} className="icon-muted" />
+                </button>
+
+                <div className="dropdown-divider" />
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  disabled={switchingScenario}
+                  onClick={() => {
+                    setInjectMenuOpen(false);
+                    void handleScenarioClick(state.scenario);
+                  }}
+                >
+                  <span className="dropdown-item-left">
+                    <RotateCcw size={16} strokeWidth={1.5} className="icon-muted" />
+                    <span>Clear injected threats</span>
+                  </span>
+                  <span className="tag">Reset</span>
                 </button>
               </div>
             )}
