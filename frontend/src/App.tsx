@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   extractTacticalState,
   fetchState,
@@ -7,23 +7,14 @@ import {
   switchScenario,
   uploadGnssLogger,
 } from './api/client';
-import type {
-  AlertItem,
-  ConnectionMode,
-  Emitter,
-  ScenarioName,
-  SelectedEntity,
-  TacticalState,
-  ThreatType,
-} from './types';
-import { SCENARIOS } from './utils/tactical';
-import { TopBar } from './components/TopBar';
-import { KpiStrip } from './components/KpiStrip';
-import { TacticalMap, type FlyToRequest } from './components/TacticalMap';
-import { ThreatFeed } from './components/ThreatFeed';
-import { ForensicsDrawer } from './components/ForensicsDrawer';
-import { QrModal } from './components/QrModal';
+import type { ConnectionMode, ScenarioName, TacticalState, ThreatType } from './types';
+import { SCENARIOS, type ThemeMode } from './utils/tactical';
+import { SiteHeader, type AppRoute } from './components/SiteHeader';
+import { OverviewPage } from './components/OverviewPage';
+import { LiveWorkspace } from './components/LiveWorkspace';
+import { MethodPage } from './components/MethodPage';
 import { SensorPwa } from './components/SensorPwa';
+import { QrModal } from './components/QrModal';
 
 interface ToastMessage {
   id: number;
@@ -48,29 +39,33 @@ const EMPTY_STATE: TacticalState = {
   recent_alerts: [],
 };
 
-function isSensorRoute(): boolean {
-  return (
-    window.location.pathname.startsWith('/sensor') ||
-    window.location.hash.startsWith('#/sensor')
-  );
+function resolveRoute(): AppRoute {
+  const path = window.location.pathname;
+  const hash = window.location.hash;
+  if (path.startsWith('/sensor') || hash.startsWith('#/sensor')) return '/sensor';
+  if (path.startsWith('/live')) return '/live';
+  if (path.startsWith('/method')) return '/method';
+  return '/';
 }
 
-const TacticalDashboard: React.FC = () => {
+function getInitialTheme(): ThemeMode {
+  try {
+    return localStorage.getItem('jammap_theme') === 'night' ? 'night' : 'day';
+  } catch {
+    return 'day';
+  }
+}
+
+export default function App() {
+  const [route, setRoute] = useState<AppRoute>(resolveRoute);
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [state, setState] = useState<TacticalState>(EMPTY_STATE);
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('connecting');
-  const [selected, setSelected] = useState<SelectedEntity>(null);
-  const [injectMode, setInjectMode] = useState<ThreatType | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [switchingScenario, setSwitchingScenario] = useState(false);
   const [uploadingCsv, setUploadingCsv] = useState(false);
-  const [flyToRequest, setFlyToRequest] = useState<FlyToRequest | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const mapCenterRef = useRef<{ lat: number; lon: number; zoom: number }>({
-    lat: SCENARIOS.baltic_kaliningrad.center[0],
-    lon: SCENARIOS.baltic_kaliningrad.center[1],
-    zoom: SCENARIOS.baltic_kaliningrad.zoom,
-  });
   const toastCounterRef = useRef(1);
 
   const pushToast = useCallback((text: string, isError = false) => {
@@ -81,16 +76,53 @@ const TacticalDashboard: React.FC = () => {
     }, 4200);
   }, []);
 
+  // Sync theme to document root + localStorage + theme-color meta
+  useEffect(() => {
+    if (theme === 'night') {
+      document.documentElement.setAttribute('data-theme', 'night');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    try {
+      localStorage.setItem('jammap_theme', theme);
+    } catch {
+      // ignore
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'night' ? '#111316' : '#ecece7');
+    }
+  }, [theme]);
+
+  // Listen to browser back/forward navigation
+  useEffect(() => {
+    const syncRoute = () => setRoute(resolveRoute());
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
+
+  const navigate = useCallback((nextRoute: AppRoute) => {
+    if (window.location.pathname !== nextRoute) {
+      window.history.pushState({}, '', nextRoute);
+    }
+    setRoute(nextRoute);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
   const refreshState = useCallback(async () => {
     try {
       const next = await fetchState();
       setState(next);
     } catch {
-      // keep existing snapshot during transient outages
+      // preserve last known snapshot
     }
   }, []);
 
-  // Initial fetch + WebSocket live feed with automatic polling fallback
+  // Initial fetch + live WebSocket feed with automatic polling fallback
   useEffect(() => {
     let closed = false;
     let ws: WebSocket | null = null;
@@ -137,7 +169,6 @@ const TacticalDashboard: React.FC = () => {
           if (next) {
             setState(next);
           } else {
-            // Incremental notification without full state: pull fresh state
             void refreshState();
           }
         } catch {
@@ -146,7 +177,7 @@ const TacticalDashboard: React.FC = () => {
       };
 
       ws.onerror = () => {
-        // onclose handles fallback
+        // handled by onclose
       };
 
       ws.onclose = () => {
@@ -172,29 +203,9 @@ const TacticalDashboard: React.FC = () => {
     };
   }, [refreshState]);
 
-  // Esc key cancels click-to-inject mode
-  useEffect(() => {
-    if (!injectMode) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setInjectMode(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [injectMode]);
-
   const handleSelectScenario = useCallback(
     async (sc: ScenarioName) => {
       setSwitchingScenario(true);
-      setInjectMode(null);
-      setSelected(null);
-      const targetMeta = SCENARIOS[sc];
-      if (targetMeta) {
-        mapCenterRef.current = {
-          lat: targetMeta.center[0],
-          lon: targetMeta.center[1],
-          zoom: targetMeta.zoom,
-        };
-      }
       try {
         const updated = await switchScenario(sc);
         if (updated) {
@@ -202,10 +213,10 @@ const TacticalDashboard: React.FC = () => {
         } else {
           await refreshState();
         }
-        pushToast(`Theater switched to ${SCENARIOS[sc].label}`);
+        pushToast(`Sector switched to ${SCENARIOS[sc].sectorTitle}`);
       } catch (err: unknown) {
         pushToast(
-          err instanceof Error ? err.message : 'Failed to switch scenario',
+          err instanceof Error ? err.message : 'Failed to switch sector',
           true,
         );
       } finally {
@@ -215,16 +226,19 @@ const TacticalDashboard: React.FC = () => {
     [pushToast, refreshState],
   );
 
-  const performInject = useCallback(
-    async (threatType: ThreatType, lat: number, lon: number) => {
+  const handleOpenSectorFromOverview = useCallback(
+    (sc: ScenarioName) => {
+      void handleSelectScenario(sc);
+      navigate('/live');
+    },
+    [handleSelectScenario, navigate],
+  );
+
+  const handleInjectThreat = useCallback(
+    async (threatType: ThreatType, lat: number, lon: number, zoom: number) => {
       const scenarioMeta = SCENARIOS[state.scenario] || SCENARIOS.berlin_live;
-      // Scale radius sensibly based on zoom level
       const radiusM =
-        mapCenterRef.current.zoom >= 11
-          ? 1200
-          : mapCenterRef.current.zoom >= 9
-            ? 8000
-            : scenarioMeta.defaultInjectRadiusM;
+        zoom >= 11 ? 1200 : zoom >= 9 ? 8000 : scenarioMeta.defaultInjectRadiusM;
       try {
         const res = await injectThreat({
           threat_type: threatType,
@@ -240,7 +254,7 @@ const TacticalDashboard: React.FC = () => {
           await refreshState();
         }
         pushToast(
-          `Injected ${threatType.toUpperCase()} wave at ${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+          `Injected ${threatType} wave at ${lat.toFixed(4)}, ${lon.toFixed(4)}`,
         );
       } catch (err: unknown) {
         pushToast(
@@ -252,25 +266,6 @@ const TacticalDashboard: React.FC = () => {
     [pushToast, refreshState, state.scenario],
   );
 
-  const handleQuickInject = useCallback(
-    (threatType: ThreatType) => {
-      setInjectMode(null);
-      const { lat, lon } = mapCenterRef.current;
-      void performInject(threatType, lat, lon);
-    },
-    [performInject],
-  );
-
-  const handleMapInjectClick = useCallback(
-    (lat: number, lon: number) => {
-      if (!injectMode) return;
-      const mode = injectMode;
-      setInjectMode(null);
-      void performInject(mode, lat, lon);
-    },
-    [injectMode, performInject],
-  );
-
   const handleUploadCsv = useCallback(
     async (file: File) => {
       setUploadingCsv(true);
@@ -278,24 +273,20 @@ const TacticalDashboard: React.FC = () => {
         const res = await uploadGnssLogger(file);
         await refreshState();
         const epochs = res.epochs_ingested ?? res.records?.length ?? 0;
-        const lastRec = res.records && res.records.length > 0 ? res.records[res.records.length - 1] : null;
-        if (lastRec) {
-          setSelected({ kind: 'node', id: lastRec.device_id });
-          setFlyToRequest({
-            lat: lastRec.lat,
-            lon: lastRec.lon,
-            zoom: 12,
-            nonce: Date.now(),
-          });
-        }
-        pushToast(
-          `GNSSLogger CSV ingested: ${epochs} epochs parsed from ${file.name}`,
-        );
+        const lastRec =
+          res.records && res.records.length > 0
+            ? res.records[res.records.length - 1]
+            : null;
+        pushToast(`Ingested ${epochs} epochs from ${file.name}`);
+        return lastRec
+          ? { device_id: lastRec.device_id, lat: lastRec.lat, lon: lastRec.lon }
+          : null;
       } catch (err: unknown) {
         pushToast(
           err instanceof Error ? err.message : 'GNSSLogger CSV upload failed',
           true,
         );
+        return null;
       } finally {
         setUploadingCsv(false);
       }
@@ -303,117 +294,46 @@ const TacticalDashboard: React.FC = () => {
     [pushToast, refreshState],
   );
 
-  const handleSelectEmitterFromFeed = useCallback((em: Emitter) => {
-    setSelected({ kind: 'emitter', id: em.id });
-    setFlyToRequest({
-      lat: em.estimated_lat,
-      lon: em.estimated_lon,
-      zoom: em.affected_radius_m < 4000 ? 13 : 9,
-      nonce: Date.now(),
-    });
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'day' ? 'night' : 'day'));
   }, []);
 
-  const handleSelectAlertFromFeed = useCallback(
-    (al: AlertItem) => {
-      const matchedNode = state.nodes.find((n) => n.device_id === al.device_id);
-      if (matchedNode) {
-        setSelected({ kind: 'node', id: matchedNode.device_id });
-      }
-      setFlyToRequest({
-        lat: al.lat,
-        lon: al.lon,
-        zoom: Math.max(mapCenterRef.current.zoom, 10),
-        nonce: Date.now(),
-      });
-    },
-    [state.nodes],
-  );
-
-  const handleSelectNodeById = useCallback(
-    (nodeId: string) => {
-      setSelected({ kind: 'node', id: nodeId });
-      const node = state.nodes.find((n) => n.device_id === nodeId);
-      if (node) {
-        setFlyToRequest({
-          lat: node.lat,
-          lon: node.lon,
-          zoom: Math.max(mapCenterRef.current.zoom, 10),
-          nonce: Date.now(),
-        });
-      }
-    },
-    [state.nodes],
-  );
-
-  const selectedNode = useMemo(
-    () =>
-      selected?.kind === 'node'
-        ? state.nodes.find((n) => n.device_id === selected.id) ?? null
-        : null,
-    [selected, state.nodes],
-  );
-
-  const selectedEmitter = useMemo(
-    () =>
-      selected?.kind === 'emitter'
-        ? state.emitters.find((e) => e.id === selected.id) ?? null
-        : null,
-    [selected, state.emitters],
-  );
-
   return (
-    <div className="c2-shell">
-      <TopBar
+    <>
+      <SiteHeader
+        route={route}
+        theme={theme}
         connectionMode={connectionMode}
-        scenario={state.scenario}
-        switchingScenario={switchingScenario}
-        uploadingCsv={uploadingCsv}
-        injectMode={injectMode}
-        onSelectScenario={handleSelectScenario}
-        onQuickInject={handleQuickInject}
-        onToggleMapInject={setInjectMode}
-        onUploadCsv={handleUploadCsv}
+        onNavigate={navigate}
+        onToggleTheme={toggleTheme}
         onOpenQr={() => setQrOpen(true)}
       />
 
-      <KpiStrip stats={state.stats} nodes={state.nodes} />
-
-      <div className="c2-workspace">
-        <div style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex' }}>
-          <TacticalMap
-            scenario={state.scenario}
-            nodes={state.nodes}
-            emitters={state.emitters}
-            aircraftLayer={state.aircraft_layer}
-            selected={selected}
-            injectMode={injectMode}
-            flyToRequest={flyToRequest}
-            onSelectNode={(id) => setSelected({ kind: 'node', id })}
-            onSelectEmitter={(id) => setSelected({ kind: 'emitter', id })}
-            onCancelInject={() => setInjectMode(null)}
-            onMapInjectClick={handleMapInjectClick}
-            onCenterChange={(c) => {
-              mapCenterRef.current = c;
-            }}
-          />
-
-          <ForensicsDrawer
-            node={selectedNode}
-            emitter={selectedEmitter}
-            allNodes={state.nodes}
-            onClose={() => setSelected(null)}
-            onSelectNodeById={handleSelectNodeById}
-          />
-        </div>
-
-        <ThreatFeed
-          emitters={state.emitters}
-          alerts={state.recent_alerts}
-          selected={selected}
-          onSelectEmitter={handleSelectEmitterFromFeed}
-          onSelectAlert={handleSelectAlertFromFeed}
+      {route === '/' && (
+        <OverviewPage
+          state={state}
+          theme={theme}
+          onNavigate={navigate}
+          onOpenSector={handleOpenSectorFromOverview}
+          onOpenQr={() => setQrOpen(true)}
         />
-      </div>
+      )}
+
+      {route === '/live' && (
+        <LiveWorkspace
+          theme={theme}
+          state={state}
+          switchingScenario={switchingScenario}
+          uploadingCsv={uploadingCsv}
+          onSelectScenario={handleSelectScenario}
+          onInjectThreat={handleInjectThreat}
+          onUploadCsv={handleUploadCsv}
+        />
+      )}
+
+      {route === '/method' && <MethodPage theme={theme} onNavigate={navigate} />}
+
+      {route === '/sensor' && <SensorPwa />}
 
       <QrModal open={qrOpen} onClose={() => setQrOpen(false)} />
 
@@ -426,22 +346,6 @@ const TacticalDashboard: React.FC = () => {
           ))}
         </div>
       )}
-    </div>
+    </>
   );
-};
-
-export default function App() {
-  const [sensorView, setSensorView] = useState<boolean>(isSensorRoute);
-
-  useEffect(() => {
-    const syncRoute = () => setSensorView(isSensorRoute());
-    window.addEventListener('popstate', syncRoute);
-    window.addEventListener('hashchange', syncRoute);
-    return () => {
-      window.removeEventListener('popstate', syncRoute);
-      window.removeEventListener('hashchange', syncRoute);
-    };
-  }, []);
-
-  return sensorView ? <SensorPwa /> : <TacticalDashboard />;
 }

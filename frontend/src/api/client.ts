@@ -87,6 +87,14 @@ export async function fetchEmitterCot(emitterId: string): Promise<string> {
   return res.text();
 }
 
+export async function fetchAllCot(): Promise<string> {
+  const res = await fetch('/api/cot', { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch CoT XML (${res.status})`);
+  }
+  return res.text();
+}
+
 export function getAllCotUrl(): string {
   return '/api/cot';
 }

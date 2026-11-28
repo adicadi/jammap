@@ -12,16 +12,19 @@ import type {
   ThreatType,
 } from '../types';
 import {
-  CLASSIFICATION_COLOR,
   CLASSIFICATION_LABEL,
   SCENARIOS,
-  THREAT_COLOR,
+  THREAT_LABEL,
   formatCoord,
   formatDeviceType,
   formatDistance,
   formatPercent,
   formatSigned,
+  getClassificationColor,
+  getDataPalette,
+  getThreatColor,
   isHardwareNode,
+  type ThemeMode,
 } from '../utils/tactical';
 
 export interface FlyToRequest {
@@ -32,6 +35,7 @@ export interface FlyToRequest {
 }
 
 interface TacticalMapProps {
+  theme: ThemeMode;
   scenario: ScenarioName;
   nodes: SensorNode[];
   emitters: Emitter[];
@@ -47,6 +51,7 @@ interface TacticalMapProps {
 }
 
 export const TacticalMap: React.FC<TacticalMapProps> = ({
+  theme,
   scenario,
   nodes,
   emitters,
@@ -62,7 +67,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const darkTileRef = useRef<L.TileLayer | null>(null);
+  const chartTileRef = useRef<L.TileLayer | null>(null);
   const satTileRef = useRef<L.TileLayer | null>(null);
   const aircraftGroupRef = useRef<L.LayerGroup | null>(null);
   const emitterGroupRef = useRef<L.LayerGroup | null>(null);
@@ -78,7 +83,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   onCenterChangeRef.current = onCenterChange;
 
   const [cursorCoords, setCursorCoords] = useState<{ lat: number; lon: number } | null>(null);
-  const [basemap, setBasemap] = useState<'dark' | 'satellite'>('dark');
+  const [basemap, setBasemap] = useState<'chart' | 'satellite'>('chart');
   const [layers, setLayers] = useState<MapLayerVisibility>({
     nodes: true,
     emitters: true,
@@ -100,25 +105,23 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       worldCopyJump: true,
     });
 
-    // Free, zero-API-key OpenStreetMap tiles styled with tactical obsidian CSS filter
-    const darkTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const chartTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
-      className: 'tactical-dark-tiles',
+      className: theme === 'night' ? 'map-tiles-night' : 'map-tiles-day',
     });
 
-    // Optional free Esri World Imagery satellite layer for coastal/tactical inspection
     const satTiles = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       {
         attribution: 'Tiles &copy; Esri',
         maxZoom: 18,
-        className: 'tactical-sat-tiles',
+        className: 'map-tiles-sat',
       },
     );
 
-    darkTiles.addTo(map);
-    darkTileRef.current = darkTiles;
+    chartTiles.addTo(map);
+    chartTileRef.current = chartTiles;
     satTileRef.current = satTiles;
 
     aircraftGroupRef.current = L.layerGroup().addTo(map);
@@ -154,7 +157,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     return () => {
       map.remove();
       mapRef.current = null;
-      darkTileRef.current = null;
+      chartTileRef.current = null;
       satTileRef.current = null;
       aircraftGroupRef.current = null;
       emitterGroupRef.current = null;
@@ -163,17 +166,27 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch basemap between Dark Tactical (OSM) and Satellite (Esri)
+  // Update OSM tile filter class cleanly when Day/Night theme changes
+  useEffect(() => {
+    const chartLayer = chartTileRef.current;
+    if (!chartLayer) return;
+    const container = chartLayer.getContainer();
+    if (!container) return;
+    container.classList.remove('map-tiles-day', 'map-tiles-night');
+    container.classList.add(theme === 'night' ? 'map-tiles-night' : 'map-tiles-day');
+  }, [theme, basemap]);
+
+  // Switch basemap between Chart (OSM) and Satellite (Esri)
   useEffect(() => {
     const map = mapRef.current;
-    const dark = darkTileRef.current;
+    const chart = chartTileRef.current;
     const sat = satTileRef.current;
-    if (!map || !dark || !sat) return;
-    if (basemap === 'dark') {
+    if (!map || !chart || !sat) return;
+    if (basemap === 'chart') {
       if (map.hasLayer(sat)) map.removeLayer(sat);
-      if (!map.hasLayer(dark)) dark.addTo(map);
+      if (!map.hasLayer(chart)) chart.addTo(map);
     } else {
-      if (map.hasLayer(dark)) map.removeLayer(dark);
+      if (map.hasLayer(chart)) map.removeLayer(chart);
       if (!map.hasLayer(sat)) sat.addTo(map);
     }
   }, [basemap]);
@@ -186,92 +199,97 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     lastScenarioRef.current = scenario;
     const meta = SCENARIOS[scenario];
     if (meta) {
-      map.flyTo(meta.center, meta.zoom, { duration: 1.1 });
+      map.flyTo(meta.center, meta.zoom, { duration: 0.9 });
     }
   }, [scenario]);
 
-  // External flyTo request (e.g. clicking Emitter or Alert card)
+  // External flyTo request
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !flyToRequest) return;
     const targetZoom = flyToRequest.zoom ?? Math.max(map.getZoom(), 10);
-    map.flyTo([flyToRequest.lat, flyToRequest.lon], targetZoom, { duration: 0.9 });
+    map.flyTo([flyToRequest.lat, flyToRequest.lon], targetZoom, { duration: 0.8 });
   }, [flyToRequest]);
 
-  // Render High-Altitude ADS-B Contrast Layer (GPSJam.org equivalent)
+  // Render High-Altitude ADS-B Contrast Zones
   useEffect(() => {
     const group = aircraftGroupRef.current;
     if (!group) return;
     group.clearLayers();
     if (!layers.aircraft) return;
 
+    const palette = getDataPalette(theme);
+
     aircraftLayer.forEach((zone) => {
       const circle = L.circle([zone.lat, zone.lon], {
         radius: zone.radius_m,
-        color: '#b48a3e',
-        weight: 1.5,
-        dashArray: '8 6',
-        opacity: 0.78,
-        fillColor: '#64748b',
-        fillOpacity: 0.12,
+        color: palette.adsbStroke,
+        weight: 1.25,
+        dashArray: '6 5',
+        opacity: 0.72,
+        fillColor: palette.adsbFill,
+        fillOpacity: 0.08,
         interactive: true,
       });
 
-      const nicPct = Math.round((zone.nic_degradation <= 1 ? zone.nic_degradation * 100 : zone.nic_degradation));
+      const nicPct = Math.round(
+        zone.nic_degradation <= 1 ? zone.nic_degradation * 100 : zone.nic_degradation,
+      );
       circle.bindTooltip(
-        `<div style="font-weight:700;color:#fcd34d;margin-bottom:2px;">Aircraft ADS-B Only (&gt;10,000 ft, 6h lag)</div>` +
-          `<div style="color:#cbd5e1;">${zone.id} • NIC Degradation: ${nicPct}%</div>` +
-          `<div style="color:#94a3b8;font-size:9.5px;margin-top:2px;">${zone.label}</div>`,
+        `<div style="font-weight:500;margin-bottom:2px;">Aircraft ADS-B (&gt;10,000 ft, 6h lag)</div>` +
+          `<div class="mono" style="font-size:11px;color:${palette.fgSecondary};">${zone.id} · NIC degradation ${nicPct}%</div>` +
+          `<div style="font-size:11px;color:${palette.fgMuted};margin-top:2px;">${zone.label}</div>`,
         {
           sticky: true,
-          className: 'adsb-tooltip',
+          className: 'chart-tooltip',
           direction: 'top',
         },
       );
       circle.addTo(group);
 
-      // Subtle permanent center label marker
       const labelIcon = L.divIcon({
         className: '',
-        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-family:var(--font-mono);font-size:9px;color:#cbd5e1;background:rgba(15,23,42,0.72);border:1px dashed rgba(180,138,62,0.7);padding:2px 6px;border-radius:3px;">ADS-B HIGH-ALT ONLY (&gt;10k ft, 6h lag)</div>`,
+        html: `<div style="transform:translate(-50%,-50%);white-space:nowrap;pointer-events:none;font-family:var(--font-mono);font-size:10px;color:var(--fg-secondary);background:var(--surface);border:1px dashed var(--line-strong);padding:2px 6px;border-radius:4px;">Aircraft ADS-B (&gt;10,000 ft, 6h lag)</div>`,
         iconSize: [0, 0],
       });
       L.marker([zone.lat, zone.lon], { icon: labelIcon, interactive: false }).addTo(group);
     });
-  }, [aircraftLayer, layers.aircraft]);
+  }, [aircraftLayer, layers.aircraft, theme]);
 
-  // Render Triangulated Emitters + CEP + Affected Zone
+  // Render Triangulated Emitters + CEP + Affected Radius
   useEffect(() => {
     const group = emitterGroupRef.current;
     if (!group) return;
     group.clearLayers();
     if (!layers.emitters) return;
 
+    const palette = getDataPalette(theme);
+
     emitters.forEach((em) => {
-      const color = THREAT_COLOR[em.threat_type] || '#ff3b5c';
+      const color = getThreatColor(em.threat_type, theme);
       const isSelected = selected?.kind === 'emitter' && selected.id === em.id;
 
-      // Affected zone radius
+      // Dashed affected area
       const affected = L.circle([em.estimated_lat, em.estimated_lon], {
         radius: Math.max(em.affected_radius_m, 250),
         color,
-        weight: isSelected ? 1.8 : 1,
-        dashArray: '4 6',
-        opacity: isSelected ? 0.75 : 0.42,
+        weight: isSelected ? 1.5 : 1,
+        dashArray: '4 5',
+        opacity: isSelected ? 0.78 : 0.48,
         fillColor: color,
-        fillOpacity: isSelected ? 0.13 : 0.07,
+        fillOpacity: isSelected ? 0.1 : 0.05,
         interactive: false,
       });
       affected.addTo(group);
 
-      // CEP uncertainty circle
+      // Solid CEP circle
       const cep = L.circle([em.estimated_lat, em.estimated_lon], {
         radius: Math.max(em.cep_radius_m, 120),
-        color: isSelected ? '#00e5ff' : color,
-        weight: isSelected ? 2.4 : 1.7,
+        color: isSelected ? palette.fg : color,
+        weight: isSelected ? 2 : 1.5,
         opacity: 0.9,
         fillColor: color,
-        fillOpacity: 0.18,
+        fillOpacity: 0.14,
       });
       cep.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
@@ -283,21 +301,22 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       });
       cep.addTo(group);
 
-      // Pulsing target crosshair DivIcon
+      // Crisp double-ring target reticle (no glow, no pulse)
       const blindTag = !em.aircraft_visible
-        ? `<span style="color:#ff94a7;margin-left:4px;">• ADS-B BLIND</span>`
+        ? `<span style="color:${palette.jammingInk};margin-left:6px;">Missed by ADS-B</span>`
         : '';
       const icon = L.divIcon({
         className: '',
-        iconSize: [36, 36],
-        iconAnchor: [18, 18],
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
         html: `
-          <div class="emitter-marker-wrap" style="color:${color};">
-            <div class="emitter-pulse-ring"></div>
-            <div class="emitter-core" style="${isSelected ? 'box-shadow:0 0 14px #00e5ff;border-color:#00e5ff;' : ''}">
-              <div class="emitter-dot"></div>
+          <div class="emitter-reticle-wrap" style="color:${color};">
+            <div class="emitter-reticle-outer" style="${isSelected ? `border-width:2px;border-color:${palette.fg};` : ''}">
+              <div class="emitter-reticle-inner">
+                <div class="emitter-reticle-core"></div>
+              </div>
             </div>
-            <div class="emitter-tag">${em.id}${blindTag}</div>
+            <div class="emitter-reticle-tag">${em.id}${blindTag}</div>
           </div>
         `,
       });
@@ -308,16 +327,16 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       });
 
       marker.bindTooltip(
-        `<div style="font-weight:700;color:${color};">${em.id} • ${em.threat_type.toUpperCase()}</div>` +
-          `<div>${em.region_label}</div>` +
-          `<div>CEP ±${formatDistance(em.cep_radius_m)} • ERP ${Math.round(em.estimated_erp_w)}W • ${em.corroborating_nodes} nodes</div>` +
+        `<div style="font-weight:500;"><span style="color:${color};">${THREAT_LABEL[em.threat_type]}</span> · ${em.id}</div>` +
+          `<div style="color:${palette.fgSecondary};margin-top:2px;">${em.region_label}</div>` +
+          `<div class="mono" style="font-size:11px;margin-top:4px;">CEP ±${formatDistance(em.cep_radius_m)} · ERP ${Math.round(em.estimated_erp_w)} W · ${em.corroborating_nodes} nodes</div>` +
           (!em.aircraft_visible
-            ? `<div style="color:#ff94a7;font-weight:600;margin-top:2px;">GROUND EMITTER — INVISIBLE TO ADS-B</div>`
+            ? `<div style="color:${palette.jammingInk};font-size:11px;margin-top:2px;">Missed by aircraft ADS-B</div>`
             : ''),
         {
-          className: 'tactical-tooltip',
+          className: 'chart-tooltip',
           direction: 'top',
-          offset: [0, -18],
+          offset: [0, -16],
         },
       );
 
@@ -332,40 +351,43 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
       marker.addTo(group);
     });
-  }, [emitters, layers.emitters, selected, onSelectEmitter]);
+  }, [emitters, layers.emitters, selected, onSelectEmitter, theme]);
 
-  // Render Sensor Nodes (Hardware vs Simulated)
+  // Render Sensor Nodes
   useEffect(() => {
     const group = nodeGroupRef.current;
     if (!group) return;
     group.clearLayers();
     if (!layers.nodes) return;
 
+    const palette = getDataPalette(theme);
+
     nodes.forEach((node) => {
-      const color = CLASSIFICATION_COLOR[node.classification] || '#10b981';
+      const color = getClassificationColor(node.classification, theme);
       const isHw = isHardwareNode(node.device_type);
       const isSelected = selected?.kind === 'node' && selected.id === node.device_id;
 
       const agcLabel =
         node.agc_delta_db != null ? `${formatSigned(node.agc_delta_db)} dB` : 'N/A';
       const tooltipHtml =
-        `<div style="display:flex;align-items:center;gap:6px;font-weight:700;">` +
+        `<div style="display:flex;align-items:center;gap:8px;font-weight:500;">` +
         `<span style="color:${color};">${CLASSIFICATION_LABEL[node.classification]}</span>` +
-        `<span>${node.device_id}</span>` +
-        (isHw ? `<span style="color:#00e5ff;">[LIVE HW]</span>` : '') +
+        `<span class="mono" style="font-size:11px;">${node.device_id}</span>` +
+        (isHw ? `<span class="mono" style="font-size:10px;color:${palette.fgMuted};">Paired hardware</span>` : '') +
         `</div>` +
-        `<div style="color:#94a3b8;font-size:10px;">${formatDeviceType(node.device_type)} • ${node.delivery_mode === 'store_forward' ? 'STORE-FWD' : 'LIVE'}</div>` +
-        `<div style="margin-top:2px;">C/N0 ${node.mean_cn0_dbhz.toFixed(1)} dB-Hz • AGC ${agcLabel} • ${node.satellites_used} sats • ${formatPercent(node.confidence)}</div>`;
+        `<div style="color:${palette.fgMuted};font-size:11px;margin-top:2px;">${formatDeviceType(node.device_type)} · ${node.delivery_mode === 'store_forward' ? 'Store-and-forward' : 'Live'}</div>` +
+        `<div class="mono" style="font-size:11px;margin-top:4px;">C/N0 ${node.mean_cn0_dbhz.toFixed(1)} dB-Hz · AGC ${agcLabel} · ${node.satellites_used} sats · ${formatPercent(node.confidence)}</div>`;
 
       if (isHw) {
         const icon = L.divIcon({
           className: '',
-          iconSize: [24, 24],
-          iconAnchor: [12, 12],
+          iconSize: [20, 20],
+          iconAnchor: [10, 10],
           html: `
             <div class="hw-node-marker">
-              <div class="hw-node-ring" style="${isSelected ? 'border-width:3px;box-shadow:0 0 14px #00e5ff;' : ''}"></div>
-              <div class="hw-node-dot" style="background:${color};"></div>
+              <div class="hw-node-ring" style="${isSelected ? `border-width:2px;border-color:${palette.jamming};` : ''}">
+                <div class="hw-node-dot" style="background:${color};"></div>
+              </div>
             </div>
           `,
         });
@@ -374,9 +396,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           zIndexOffset: 500,
         });
         marker.bindTooltip(tooltipHtml, {
-          className: 'tactical-tooltip',
+          className: 'chart-tooltip',
           direction: 'top',
-          offset: [0, -12],
+          offset: [0, -10],
         });
         marker.on('click', (e) => {
           L.DomEvent.stopPropagation(e);
@@ -389,14 +411,14 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         marker.addTo(group);
       } else {
         const marker = L.circleMarker([node.lat, node.lon], {
-          radius: isSelected ? 8 : node.classification === 'normal' ? 5 : 6.5,
-          color: isSelected ? '#00e5ff' : '#070b12',
-          weight: isSelected ? 2.5 : 1.4,
+          radius: isSelected ? 7.5 : node.classification === 'normal' ? 4.5 : 5.5,
+          color: isSelected ? palette.fg : palette.surface,
+          weight: isSelected ? 2 : 1.25,
           fillColor: color,
-          fillOpacity: node.classification === 'normal' ? 0.8 : 0.95,
+          fillOpacity: node.classification === 'normal' ? 0.85 : 0.96,
         });
         marker.bindTooltip(tooltipHtml, {
-          className: 'tactical-tooltip',
+          className: 'chart-tooltip',
           direction: 'top',
           offset: [0, -6],
         });
@@ -411,62 +433,51 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         marker.addTo(group);
       }
     });
-  }, [nodes, layers.nodes, selected, onSelectNode]);
+  }, [nodes, layers.nodes, selected, onSelectNode, theme]);
+
+  const palette = getDataPalette(theme);
 
   return (
     <div className={`map-stage ${injectMode ? 'inject-crosshair' : ''}`}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 
-      {/* Top-Left Coordinate HUD & Active Map Injection Banner */}
+      {/* Top-Left Coordinate Readout & Placement Banner */}
       <div className="map-hud-topleft">
         <div className="coord-readout">
-          <span style={{ color: 'var(--cyan)', fontWeight: 600 }}>
-            {SCENARIOS[scenario]?.shortLabel || scenario.toUpperCase()}
+          <span style={{ color: 'var(--fg)', fontWeight: 500 }}>
+            {SCENARIOS[scenario]?.label || scenario}
           </span>
-          <span style={{ color: 'var(--border-strong)' }}>|</span>
+          <span style={{ color: 'var(--line-strong)' }}>·</span>
           <span>
             {cursorCoords
               ? `${formatCoord(cursorCoords.lat, 'lat')}  ${formatCoord(cursorCoords.lon, 'lon')}`
-              : 'HOVER MAP FOR WGS84'}
+              : 'Move pointer for WGS84'}
           </span>
         </div>
 
         {injectMode && (
-          <div className={`inject-banner ${injectMode}`}>
-            <Crosshair size={14} />
-            <span>
-              CLICK ANYWHERE ON MAP TO DEPLOY {injectMode.toUpperCase()} WAVE
-            </span>
+          <div className="inject-banner">
+            <Crosshair size={16} strokeWidth={1.5} />
+            <span>Click chart to place {injectMode} wave</span>
             <button
               type="button"
+              className="btn btn-sm"
+              style={{ height: 26, padding: '0 8px' }}
               onClick={onCancelInject}
-              style={{
-                background: 'transparent',
-                border: '1px solid currentColor',
-                color: 'inherit',
-                borderRadius: 3,
-                padding: '2px 5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 3,
-                fontSize: 10,
-                fontFamily: 'var(--font-mono)',
-              }}
             >
-              <X size={11} />
-              ESC
+              <X size={14} strokeWidth={1.5} />
+              <span className="keycap">Esc</span>
             </button>
           </div>
         )}
       </div>
 
-      {/* Top-Right Tactical Layer Controls */}
+      {/* Top-Right Map Layer Panel */}
       <div className="map-hud-topright">
         <div className="map-layer-panel">
           <div className="map-panel-title">
-            <Layers size={11} color="#00e5ff" />
-            <span>TACTICAL COP LAYERS</span>
+            <Layers size={16} strokeWidth={1.5} className="icon-muted" />
+            <span>Map layers</span>
           </div>
 
           <label className="layer-toggle-row">
@@ -477,9 +488,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                 checked={layers.nodes}
                 onChange={(e) => setLayers((prev) => ({ ...prev, nodes: e.target.checked }))}
               />
-              <span>Sensor Nodes</span>
+              <span>Sensor nodes</span>
             </span>
-            <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+            <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
               {nodes.length}
             </span>
           </label>
@@ -492,16 +503,16 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                 checked={layers.emitters}
                 onChange={(e) => setLayers((prev) => ({ ...prev, emitters: e.target.checked }))}
               />
-              <span>Triangulated Emitters + CEP</span>
+              <span>Emitters and CEP</span>
             </span>
-            <span className="mono" style={{ fontSize: 10, color: '#ff6b84' }}>
+            <span className="mono" style={{ fontSize: 12, color: 'var(--accent-ink)' }}>
               {emitters.length}
             </span>
           </label>
 
           <label
             className="layer-toggle-row"
-            title="Shows high-altitude aircraft ADS-B zones (>10,000 ft, 6h lag) so ground-level emitters missed by GPSJam.org stand out"
+            title="High-altitude aircraft ADS-B zones (>10,000 ft, 6h lag) shown for comparison"
           >
             <span className="layer-toggle-left">
               <input
@@ -510,83 +521,72 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                 checked={layers.aircraft}
                 onChange={(e) => setLayers((prev) => ({ ...prev, aircraft: e.target.checked }))}
               />
-              <span>GPSJam.org (High-Alt ADS-B)</span>
+              <span>Aircraft ADS-B (&gt;10k ft)</span>
             </span>
-            <span className="mono" style={{ fontSize: 10, color: '#fcd34d' }}>
+            <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
               {aircraftLayer.length}
             </span>
           </label>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 4,
-              marginTop: 7,
-              paddingTop: 7,
-              borderTop: '1px solid var(--border-hairline)',
-            }}
-          >
+          <div className="basemap-toggle">
             <button
               type="button"
-              className={`scenario-pill ${basemap === 'dark' ? 'active' : ''}`}
-              style={{ padding: '4px 6px', fontSize: 10, textAlign: 'center' }}
-              onClick={() => setBasemap('dark')}
+              className={`segmented-btn ${basemap === 'chart' ? 'active' : ''}`}
+              onClick={() => setBasemap('chart')}
             >
-              DARK MAP
+              Chart
             </button>
             <button
               type="button"
-              className={`scenario-pill ${basemap === 'satellite' ? 'active' : ''}`}
-              style={{ padding: '4px 6px', fontSize: 10, textAlign: 'center' }}
+              className={`segmented-btn ${basemap === 'satellite' ? 'active' : ''}`}
               onClick={() => setBasemap('satellite')}
             >
-              SATELLITE
+              Satellite
             </button>
           </div>
         </div>
       </div>
 
-      {/* Bottom-Left Tactical Legend */}
+      {/* Bottom-Left Chart Legend */}
       <div className="map-hud-bottomleft">
         <span className="legend-item">
-          <span className="legend-dot" style={{ background: '#10b981' }} />
-          NOMINAL
+          <span className="legend-dot" style={{ background: palette.nominal }} />
+          <span>Nominal</span>
         </span>
         <span className="legend-item">
-          <span className="legend-dot" style={{ background: '#a855f7' }} />
-          MULTIPATH (FILTERED)
+          <span className="legend-dot" style={{ background: palette.multipath }} />
+          <span>Multipath</span>
         </span>
         <span className="legend-item">
-          <span className="legend-dot" style={{ background: '#ff3b5c' }} />
-          JAMMING
+          <span className="legend-dot" style={{ background: palette.jamming }} />
+          <span>Jamming</span>
         </span>
         <span className="legend-item">
-          <span className="legend-dot" style={{ background: '#ffb020' }} />
-          SPOOFING
+          <span className="legend-dot" style={{ background: palette.spoofing }} />
+          <span>Spoofing</span>
         </span>
         <span className="legend-item">
           <span
             className="legend-dot"
             style={{
-              background: '#0e1522',
-              border: '2px solid #00e5ff',
+              background: 'var(--surface)',
+              border: '1.5px solid var(--fg)',
               width: 10,
               height: 10,
             }}
           />
-          LIVE HARDWARE NODE
+          <span>Paired hardware</span>
         </span>
         <span className="legend-item">
           <span
             style={{
               width: 14,
               height: 0,
-              borderTop: '2px dashed #b48a3e',
+              borderTop: `1.5px dashed ${palette.adsbStroke}`,
               display: 'inline-block',
             }}
           />
-          ADS-B HIGH-ALT
+          <span>Aircraft ADS-B</span>
         </span>
       </div>
     </div>

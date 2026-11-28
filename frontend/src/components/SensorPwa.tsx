@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
-  ArrowLeft,
+  Building2,
   Compass,
   Navigation,
   Radio,
@@ -11,12 +11,10 @@ import {
   Upload,
   Wifi,
   WifiOff,
-  Building2,
 } from 'lucide-react';
 import type { DeviceType, TelemetryIn, TelemetryRecord } from '../types';
 import { postTelemetry, syncBatch, uploadGnssLogger } from '../api/client';
 import {
-  CLASSIFICATION_COLOR,
   CLASSIFICATION_LABEL,
   formatCoord,
   formatPercent,
@@ -59,7 +57,6 @@ export const SensorPwa: React.FC = () => {
   const [stealthMode, setStealthMode] = useState<boolean>(false);
   const [autoStream, setAutoStream] = useState<boolean>(false);
 
-  // GPS state
   const [gpsStatus, setGpsStatus] = useState<'acquiring' | 'locked' | 'fallback'>('acquiring');
   const [coords, setCoords] = useState<{
     lat: number;
@@ -75,23 +72,25 @@ export const SensorPwa: React.FC = () => {
     speed_mps: 0.4,
   });
 
-  // IMU state
-  const [imuSupported, setImuSupported] = useState<boolean>(typeof window !== 'undefined' && 'DeviceMotionEvent' in window);
+  const [imuSupported, setImuSupported] = useState<boolean>(
+    typeof window !== 'undefined' && 'DeviceMotionEvent' in window,
+  );
   const [imuActive, setImuActive] = useState<boolean>(false);
   const [imuAccel, setImuAccel] = useState<number>(0);
   const [imuSpeedMps, setImuSpeedMps] = useState<number>(0.4);
 
-  // Queue + Network feedback
   const [queue, setQueue] = useState<TelemetryIn[]>(loadQueue);
   const [sending, setSending] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
   const [uploadingCsv, setUploadingCsv] = useState<boolean>(false);
   const [lastRecord, setLastRecord] = useState<TelemetryRecord | null>(null);
-  const [statusBanner, setStatusBanner] = useState<{ tone: 'info' | 'ok' | 'err'; text: string } | null>(null);
+  const [statusBanner, setStatusBanner] = useState<{
+    tone: 'info' | 'ok' | 'err';
+    text: string;
+  } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Persist deviceId
   useEffect(() => {
     try {
       localStorage.setItem(DEVICE_ID_KEY, deviceId);
@@ -100,7 +99,6 @@ export const SensorPwa: React.FC = () => {
     }
   }, [deviceId]);
 
-  // Persist Store-and-Forward queue
   useEffect(() => {
     try {
       localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
@@ -109,7 +107,7 @@ export const SensorPwa: React.FC = () => {
     }
   }, [queue]);
 
-  // Watch Browser Geolocation
+  // Browser Geolocation watch
   useEffect(() => {
     if (!('geolocation' in navigator)) {
       setGpsStatus('fallback');
@@ -175,7 +173,6 @@ export const SensorPwa: React.FC = () => {
       const net = e.acceleration ? rawMag : Math.max(0, Math.abs(rawMag - 9.81));
       setImuActive(true);
       setImuAccel(Number(net.toFixed(2)));
-      // Smooth low-pass estimate of pedestrian/vehicle IMU speed
       setImuSpeedMps((prev) => Number(Math.max(0, prev * 0.78 + net * 0.45).toFixed(2)));
     };
 
@@ -192,7 +189,7 @@ export const SensorPwa: React.FC = () => {
         const res = await dm.requestPermission();
         if (res === 'granted') {
           setImuActive(true);
-          setStatusBanner({ tone: 'ok', text: 'IMU motion sensors enabled.' });
+          setStatusBanner({ tone: 'ok', text: 'Phone IMU motion sensors enabled.' });
         }
       }
     } catch {
@@ -202,7 +199,7 @@ export const SensorPwa: React.FC = () => {
 
   const buildPayload = (preset: SimPreset): TelemetryIn => {
     const now = new Date().toISOString();
-    // Keep fallback micro-jitter tiny (~2-3 m) so rapid taps never trigger >80 m/s position-jump spoofing
+    // Tiny fallback micro-jitter (~2-3 m) so rapid taps never trigger >80 m/s position-jump spoofing
     const jitterLat = gpsStatus === 'fallback' ? (Math.random() - 0.5) * 0.00003 : 0;
     const jitterLon = gpsStatus === 'fallback' ? (Math.random() - 0.5) * 0.00004 : 0;
     const lat = Number((coords.lat + jitterLat).toFixed(6));
@@ -241,7 +238,6 @@ export const SensorPwa: React.FC = () => {
         };
 
       case 'multipath':
-        // Low C/N0 + low sat count, BUT nominal AGC delta (-0.4 dB) -> anti-false-positive filter!
         return {
           device_id: deviceId.trim() || 'pwa-field-01',
           device_type: deviceType,
@@ -271,7 +267,6 @@ export const SensorPwa: React.FC = () => {
         };
 
       case 'jamming':
-        // Sharp AGC front-end compression (-8.8 dB delta) + multi-constellation C/N0 collapse
         return {
           device_id: deviceId.trim() || 'pwa-field-01',
           device_type: deviceType,
@@ -302,7 +297,6 @@ export const SensorPwa: React.FC = () => {
         };
 
       case 'spoofing':
-        // Unusually high/uniform C/N0 + clock jump + IMU velocity divergence + constellation split
         return {
           device_id: deviceId.trim() || 'pwa-field-01',
           device_type: deviceType,
@@ -340,7 +334,7 @@ export const SensorPwa: React.FC = () => {
       setQueue((prev) => [...prev, payload]);
       setStatusBanner({
         tone: 'info',
-        text: `Packet queued locally (${preset.toUpperCase()}). Stealth comms-denied mode active.`,
+        text: `Buffered ${preset} packet offline. Stealth mode is active.`,
       });
       return;
     }
@@ -351,14 +345,13 @@ export const SensorPwa: React.FC = () => {
       setLastRecord(rec);
       setStatusBanner({
         tone: 'ok',
-        text: `Transmitted ${preset.toUpperCase()} → Backend classified: ${rec.classification.toUpperCase()} (${formatPercent(rec.confidence)})`,
+        text: `Sent ${preset} sample. Classified as ${CLASSIFICATION_LABEL[rec.classification]} (${formatPercent(rec.confidence)}).`,
       });
     } catch (err: unknown) {
-      // Auto-fallback to store-and-forward queue if unreachable!
       setQueue((prev) => [...prev, { ...payload, delivery_mode: 'store_forward' }]);
       setStatusBanner({
         tone: 'err',
-        text: `Link disrupted (${err instanceof Error ? err.message : 'offline'}). Buffered to Store-and-Forward queue.`,
+        text: `Link disrupted (${err instanceof Error ? err.message : 'offline'}). Buffered to store-and-forward queue.`,
       });
     } finally {
       setSending(false);
@@ -386,12 +379,12 @@ export const SensorPwa: React.FC = () => {
       }
       setStatusBanner({
         tone: 'ok',
-        text: `Burst Sync complete: ${res.ingested} packets ingested, ${res.threats_detected} EW threats detected.`,
+        text: `Burst sync complete: ${res.ingested} packets ingested, ${res.threats_detected} threats detected.`,
       });
     } catch (err: unknown) {
       setStatusBanner({
         tone: 'err',
-        text: `Burst Sync failed: ${err instanceof Error ? err.message : 'Server unreachable'}`,
+        text: `Burst sync failed: ${err instanceof Error ? err.message : 'Server unreachable'}`,
       });
     } finally {
       setSyncing(false);
@@ -410,7 +403,7 @@ export const SensorPwa: React.FC = () => {
       }
       setStatusBanner({
         tone: 'ok',
-        text: `GNSSLogger CSV uploaded: ${res.epochs_ingested} epochs ingested into live C2.`,
+        text: `Uploaded GNSSLogger CSV: ${res.epochs_ingested} epochs ingested.`,
       });
     } catch (err: unknown) {
       setStatusBanner({
@@ -425,101 +418,81 @@ export const SensorPwa: React.FC = () => {
   return (
     <main className="pwa-shell">
       <div className="pwa-container">
-        {/* Header */}
-        <header
-          className="pwa-card"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-          }}
-        >
-          <div>
-            <div
-              className="mono"
-              style={{
-                fontSize: 15,
-                fontWeight: 700,
-                letterSpacing: '0.12em',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-              }}
-            >
-              <Radio size={16} color="#00e5ff" />
-              JAMMAP SENSOR
-            </div>
-            <div className="mono" style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
-              MOBILE FIELD NODE // EDTH BERLIN
-            </div>
-          </div>
+        {/* Heading */}
+        <section style={{ padding: '4px 0 8px' }}>
+          <h1 className="display" style={{ margin: 0, fontSize: 32, lineHeight: 1.08 }}>
+            Field sensor
+          </h1>
+          <p style={{ margin: '8px 0 0', fontSize: 14, color: 'var(--fg-secondary)' }}>
+            Stream live device coordinates and RF profiles or buffer offline for burst sync.
+          </p>
+        </section>
 
-          <a
-            href="/"
-            className="tac-btn"
-            style={{ textDecoration: 'none', height: 32 }}
-            title="Return to Tactical C2 Dashboard"
-          >
-            <ArrowLeft size={13} />
-            <span>C2 Map</span>
-          </a>
-        </header>
-
-        {/* Live GPS + IMU Telemetry Card */}
+        {/* Live GPS + IMU Card */}
         <section className="pwa-card">
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: 10,
+              marginBottom: 16,
             }}
           >
+            <span style={{ fontSize: 14, fontWeight: 500 }}>Hardware sensors</span>
             <span
-              className="mono"
-              style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '0.09em', color: 'var(--cyan)' }}
+              className={`tag ${
+                gpsStatus === 'locked'
+                  ? 'tag-normal'
+                  : gpsStatus === 'fallback'
+                    ? 'tag-spoofing'
+                    : ''
+              }`}
             >
-              LIVE HARDWARE SENSORS
-            </span>
-            <span
-              className={`badge ${gpsStatus === 'locked' ? 'normal' : gpsStatus === 'fallback' ? 'spoofing' : 'cyan'}`}
-            >
-              <Navigation size={10} />
-              {gpsStatus === 'locked'
-                ? 'GPS LOCK'
-                : gpsStatus === 'fallback'
-                  ? 'BERLIN FALLBACK'
-                  : 'ACQUIRING GPS'}
+              <Navigation size={16} strokeWidth={1.5} />
+              <span>
+                {gpsStatus === 'locked'
+                  ? 'GPS lock'
+                  : gpsStatus === 'fallback'
+                    ? 'Berlin fallback'
+                    : 'Acquiring GPS'}
+              </span>
             </span>
           </div>
 
-          <div className="telemetry-mini-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+          <div
+            className="telemetry-mini-grid"
+            style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+          >
             <div className="mini-stat">
-              <div className="mini-stat-label">POSITION (WGS84)</div>
-              <div className="mini-stat-val" style={{ fontSize: 11.5 }}>
+              <div className="mini-stat-label">Position (WGS84)</div>
+              <div className="mini-stat-val" style={{ fontSize: 13, lineHeight: 1.4 }}>
                 {formatCoord(coords.lat, 'lat')}
                 <br />
                 {formatCoord(coords.lon, 'lon')}
               </div>
             </div>
+
             <div className="mini-stat">
-              <div className="mini-stat-label">ACCURACY / GNSS SPD</div>
-              <div className="mini-stat-val" style={{ fontSize: 12 }}>
+              <div className="mini-stat-label">Accuracy and GNSS speed</div>
+              <div className="mini-stat-val" style={{ fontSize: 13, lineHeight: 1.4 }}>
                 ±{Math.round(coords.accuracy_m)} m
                 <br />
-                <span style={{ color: 'var(--cyan)' }}>{coords.speed_mps.toFixed(1)} m/s</span>
+                <span style={{ color: 'var(--fg-secondary)' }}>
+                  {coords.speed_mps.toFixed(1)} m/s
+                </span>
               </div>
             </div>
+
             <div className="mini-stat">
-              <div className="mini-stat-label">IMU ACCEL (NET)</div>
-              <div className="mini-stat-val" style={{ fontSize: 12 }}>
-                {imuActive ? `${imuAccel.toFixed(2)} m/s²` : imuSupported ? 'STANDBY' : 'N/A'}
+              <div className="mini-stat-label">IMU net acceleration</div>
+              <div className="mini-stat-val" style={{ fontSize: 13 }}>
+                {imuActive ? `${imuAccel.toFixed(2)} m/s²` : imuSupported ? 'Standby' : 'N/A'}
               </div>
             </div>
+
             <div className="mini-stat">
-              <div className="mini-stat-label">IMU EST. SPEED</div>
-              <div className="mini-stat-val" style={{ fontSize: 12, color: 'var(--nominal)' }}>
+              <div className="mini-stat-label">IMU estimated speed</div>
+              <div className="mini-stat-val" style={{ fontSize: 13 }}>
                 {imuSpeedMps.toFixed(1)} m/s
               </div>
             </div>
@@ -528,37 +501,35 @@ export const SensorPwa: React.FC = () => {
           {imuSupported && !imuActive && (
             <button
               type="button"
-              className="tac-btn"
-              style={{ width: '100%', justifyContent: 'center', marginTop: 9, height: 34 }}
+              className="btn btn-lg"
+              style={{ width: '100%', marginTop: 12 }}
               onClick={requestIosImuPermission}
             >
-              <Compass size={13} />
-              <span>Enable Phone IMU Motion Sensor</span>
+              <Compass size={16} strokeWidth={1.5} />
+              <span>Enable phone IMU sensor</span>
             </button>
           )}
         </section>
 
-        {/* Device Identity */}
+        {/* Device Identity & Heartbeat */}
         <section className="pwa-card">
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1.2fr 1fr',
-              gap: 8,
-            }}
-          >
+          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 12 }}>
             <div>
               <label
                 htmlFor="pwa-device-id"
-                className="mono"
-                style={{ fontSize: 9.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  color: 'var(--fg-muted)',
+                  marginBottom: 6,
+                }}
               >
-                DEVICE CALLSIGN
+                Device callsign
               </label>
               <input
                 id="pwa-device-id"
                 type="text"
-                className="tac-input"
+                className="field-input"
                 value={deviceId}
                 onChange={(e) => setDeviceId(e.target.value)}
               />
@@ -567,14 +538,18 @@ export const SensorPwa: React.FC = () => {
             <div>
               <label
                 htmlFor="pwa-device-type"
-                className="mono"
-                style={{ fontSize: 9.5, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}
+                style={{
+                  display: 'block',
+                  fontSize: 12,
+                  color: 'var(--fg-muted)',
+                  marginBottom: 6,
+                }}
               >
-                NODE CLASS
+                Node class
               </label>
               <select
                 id="pwa-device-type"
-                className="tac-input"
+                className="field-input"
                 value={deviceType}
                 onChange={(e) => setDeviceType(e.target.value)}
               >
@@ -590,65 +565,43 @@ export const SensorPwa: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginTop: 10,
-              paddingTop: 10,
-              borderTop: '1px solid var(--border-hairline)',
+              marginTop: 16,
+              paddingTop: 16,
+              borderTop: '1px solid var(--line)',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Activity size={14} color={autoStream ? '#10b981' : '#586d8a'} />
-              <span className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                AUTO HEARTBEAT (5s)
-              </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Activity size={16} strokeWidth={1.5} className="icon-muted" />
+              <span style={{ fontSize: 14, color: 'var(--fg)' }}>Auto heartbeat (5s)</span>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={autoStream}
               className={`switch-track ${autoStream ? 'on' : ''}`}
-              style={
-                autoStream
-                  ? { background: 'rgba(16,185,129,0.3)', borderColor: '#10b981' }
-                  : undefined
-              }
               onClick={() => setAutoStream((v) => !v)}
             >
-              <span
-                className="switch-thumb"
-                style={autoStream ? { background: '#10b981' } : undefined}
-              />
+              <span className="switch-thumb" />
             </button>
           </div>
         </section>
 
-        {/* Stealth / Comms-Denied Store-and-Forward Toggle */}
-        <section
-          className="pwa-card"
-          style={{
-            borderColor: stealthMode ? 'rgba(255, 176, 32, 0.55)' : 'var(--border-hairline)',
-            background: stealthMode ? 'rgba(32, 22, 8, 0.72)' : 'rgba(14, 21, 34, 0.92)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        {/* Stealth / Comms-Denied Store-and-Forward */}
+        <section className={`pwa-card ${stealthMode ? 'stealth' : ''}`}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
             <div>
-              <div
-                className="mono"
-                style={{
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  color: stealthMode ? 'var(--spoofing)' : 'var(--text-primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                {stealthMode ? <WifiOff size={14} /> : <Wifi size={14} color="#10b981" />}
-                <span>STEALTH / COMMS-DENIED MODE</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 500 }}>
+                {stealthMode ? (
+                  <WifiOff size={16} strokeWidth={1.5} className="icon-muted" />
+                ) : (
+                  <Wifi size={16} strokeWidth={1.5} className="icon-muted" />
+                )}
+                <span>Stealth comms-denied mode</span>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 3 }}>
+              <div style={{ fontSize: 13, color: 'var(--fg-secondary)', marginTop: 4 }}>
                 {stealthMode
-                  ? 'Store-and-Forward ON — packets buffer offline in localStorage.'
-                  : 'Live RF telemetry streaming directly to C2 backend.'}
+                  ? 'Packets buffer offline in local storage until burst sync.'
+                  : 'Telemetry streams directly to the backend.'}
               </div>
             </div>
 
@@ -665,105 +618,115 @@ export const SensorPwa: React.FC = () => {
 
           <div
             style={{
-              marginTop: 11,
+              marginTop: 16,
+              paddingTop: 16,
+              borderTop: '1px solid var(--line)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: 10,
+              gap: 12,
             }}
           >
-            <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-              BUFFERED QUEUE:{' '}
-              <strong style={{ color: queue.length > 0 ? 'var(--spoofing)' : 'var(--text-primary)' }}>
-                {queue.length} PKTS
-              </strong>
+            <div className="mono" style={{ fontSize: 13, color: 'var(--fg-secondary)' }}>
+              Queued packets: <span style={{ color: 'var(--fg)', fontWeight: 500 }}>{queue.length}</span>
             </div>
             <button
               type="button"
-              className={`tac-btn ${queue.length > 0 ? 'amber' : ''}`}
-              style={{ height: 34, padding: '0 13px' }}
+              className={`btn btn-lg ${queue.length > 0 ? 'btn-primary' : ''}`}
               disabled={queue.length === 0 || syncing}
               onClick={handleBurstSync}
             >
-              <Send size={13} />
-              <span>{syncing ? 'Syncing...' : `Burst Sync Now (${queue.length})`}</span>
+              <Send size={16} strokeWidth={1.5} />
+              <span>{syncing ? 'Syncing...' : `Burst sync (${queue.length})`}</span>
             </button>
           </div>
         </section>
 
-        {/* Live Field Simulation Triggers */}
+        {/* Live Field RF Presets */}
         <section className="pwa-card">
-          <div
-            className="mono"
-            style={{
-              fontSize: 10.5,
-              fontWeight: 700,
-              letterSpacing: '0.09em',
-              color: 'var(--text-secondary)',
-              marginBottom: 9,
-            }}
-          >
-            LIVE FIELD RF SIMULATION (TAGGED AT PHONE GPS)
+          <div style={{ fontSize: 14, fontWeight: 500, marginBottom: 4 }}>
+            Field telemetry presets
+          </div>
+          <div style={{ fontSize: 13, color: 'var(--fg-secondary)', marginBottom: 16 }}>
+            Tagged at your phone coordinates and classified live by the backend engine.
           </div>
 
           <div className="pwa-sim-grid">
             <button
               type="button"
-              className="pwa-sim-btn normal"
+              className="pwa-sim-btn"
               disabled={sending}
               onClick={() => dispatchTelemetry('normal')}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#34d399', fontWeight: 700, fontSize: 12.5 }}>
-                <ShieldCheck size={15} />
-                Normal
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500, fontSize: 14 }}>
+                <ShieldCheck size={16} strokeWidth={1.5} className="icon-muted" />
+                <span>Normal</span>
               </div>
-              <div className="mono" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                C/N0 39 dB-Hz • AGC 0 dB
+              <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                C/N0 39 dB-Hz · AGC 0 dB
               </div>
             </button>
 
             <button
               type="button"
-              className="pwa-sim-btn multipath"
+              className="pwa-sim-btn"
               disabled={sending}
               onClick={() => dispatchTelemetry('multipath')}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#c78aff', fontWeight: 700, fontSize: 12.5 }}>
-                <Building2 size={15} />
-                Tunnel / Multipath
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 500, fontSize: 14 }}>
+                <Building2 size={16} strokeWidth={1.5} className="icon-muted" />
+                <span>Multipath</span>
               </div>
-              <div className="mono" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                Low C/N0 • Nominal AGC
+              <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                Low C/N0 · Flat AGC
               </div>
             </button>
 
             <button
               type="button"
-              className="pwa-sim-btn jamming"
+              className="pwa-sim-btn"
               disabled={sending}
               onClick={() => dispatchTelemetry('jamming')}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ff6b84', fontWeight: 700, fontSize: 12.5 }}>
-                <Radio size={15} />
-                Barrage Jamming
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontWeight: 500,
+                  fontSize: 14,
+                  color: 'var(--accent-ink)',
+                }}
+              >
+                <Radio size={16} strokeWidth={1.5} />
+                <span>Jamming</span>
               </div>
-              <div className="mono" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                AGC -8.8 dB • C/N0 16 dB
+              <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                AGC −8.8 dB · C/N0 16 dB-Hz
               </div>
             </button>
 
             <button
               type="button"
-              className="pwa-sim-btn spoofing"
+              className="pwa-sim-btn"
               disabled={sending}
               onClick={() => dispatchTelemetry('spoofing')}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ffc554', fontWeight: 700, fontSize: 12.5 }}>
-                <ShieldAlert size={15} />
-                GPS Spoofing
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontWeight: 500,
+                  fontSize: 14,
+                  color: 'var(--spoofing)',
+                }}
+              >
+                <ShieldAlert size={16} strokeWidth={1.5} />
+                <span>Spoofing</span>
               </div>
-              <div className="mono" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
-                C/N0 44 dB • IMU + Clk Jump
+              <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                C/N0 44 dB-Hz · Clock jump
               </div>
             </button>
           </div>
@@ -772,64 +735,58 @@ export const SensorPwa: React.FC = () => {
         {/* Status Banner */}
         {statusBanner && (
           <div
-            className="pwa-card mono"
+            className="pwa-card"
             style={{
-              fontSize: 11,
-              lineHeight: 1.45,
+              padding: '12px 16px',
               borderColor:
-                statusBanner.tone === 'ok'
-                  ? 'rgba(16,185,129,0.55)'
-                  : statusBanner.tone === 'err'
-                    ? 'rgba(255,59,92,0.55)'
-                    : 'rgba(0,229,255,0.45)',
-              color:
-                statusBanner.tone === 'ok'
-                  ? '#6ee7b7'
-                  : statusBanner.tone === 'err'
-                    ? '#ff94a7'
-                    : 'var(--cyan)',
+                statusBanner.tone === 'err'
+                  ? 'var(--accent)'
+                  : statusBanner.tone === 'ok'
+                    ? 'var(--line-strong)'
+                    : 'var(--line)',
+              fontSize: 13,
+              color: statusBanner.tone === 'err' ? 'var(--accent-ink)' : 'var(--fg)',
             }}
+            role="status"
           >
             {statusBanner.text}
           </div>
         )}
 
-        {/* Backend Classification Verdict Card */}
+        {/* Backend Classification Verdict */}
         {lastRecord && (
-          <section
-            className="pwa-card"
-            style={{
-              borderColor: CLASSIFICATION_COLOR[lastRecord.classification],
-            }}
-          >
+          <section className="pwa-card" style={{ borderColor: 'var(--line-strong)' }}>
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 8,
+                marginBottom: 12,
               }}
             >
-              <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                BACKEND RF ENGINE VERDICT
-              </span>
-              <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: 13, fontWeight: 500 }}>Backend verdict</span>
+              <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
                 {formatUtcTime(lastRecord.timestamp)}
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <span
-                className={`badge ${lastRecord.classification}`}
-                style={{ fontSize: 12, padding: '4px 10px' }}
-              >
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 12,
+                marginBottom: 12,
+              }}
+            >
+              <span className={`tag tag-${lastRecord.classification}`}>
                 {CLASSIFICATION_LABEL[lastRecord.classification]}
               </span>
-              <span className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
-                CONF {formatPercent(lastRecord.confidence)}
+              <span className="mono" style={{ fontSize: 13, fontWeight: 500 }}>
+                Confidence {formatPercent(lastRecord.confidence)}
               </span>
-              <span className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                AGC Δ{' '}
+              <span className="mono" style={{ fontSize: 12, color: 'var(--fg-secondary)' }}>
+                AGC delta{' '}
                 {lastRecord.agc_delta_db != null
                   ? `${formatSigned(lastRecord.agc_delta_db)} dB`
                   : 'N/A'}
@@ -857,12 +814,12 @@ export const SensorPwa: React.FC = () => {
           />
           <button
             type="button"
-            className="tac-btn primary"
-            style={{ width: '100%', justifyContent: 'center', height: 40, fontSize: 12 }}
+            className="btn btn-primary btn-lg"
+            style={{ width: '100%' }}
             disabled={uploadingCsv}
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload size={15} />
+            <Upload size={16} strokeWidth={1.5} />
             <span>
               {uploadingCsv ? 'Uploading GNSSLogger CSV...' : 'Upload Android GNSSLogger CSV'}
             </span>

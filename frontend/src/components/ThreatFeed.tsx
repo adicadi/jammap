@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { EyeOff, Radio, ShieldAlert, Activity, Target } from 'lucide-react';
+import { Activity, Radio, ShieldAlert, Target } from 'lucide-react';
 import type { AlertItem, Emitter, SelectedEntity } from '../types';
 import {
   CLASSIFICATION_LABEL,
+  THREAT_LABEL,
   formatCoord,
   formatDistance,
   formatPercent,
@@ -27,7 +28,7 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
   const [tab, setTab] = useState<'emitters' | 'alerts'>('emitters');
 
   return (
-    <aside className="right-rail" aria-label="EW Threat Intelligence Feed">
+    <aside className="right-rail" aria-label="Emitters and alerts">
       <div className="rail-tabs" role="tablist">
         <button
           type="button"
@@ -36,8 +37,8 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
           className={`rail-tab ${tab === 'emitters' ? 'active' : ''}`}
           onClick={() => setTab('emitters')}
         >
-          <Target size={13} />
-          <span>EMITTERS</span>
+          <Target size={16} strokeWidth={1.5} className="icon-muted" />
+          <span>Emitters</span>
           <span className="tab-count">{emitters.length}</span>
         </button>
         <button
@@ -47,8 +48,8 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
           className={`rail-tab ${tab === 'alerts' ? 'active' : ''}`}
           onClick={() => setTab('alerts')}
         >
-          <Activity size={13} />
-          <span>EW ALERTS</span>
+          <Activity size={16} strokeWidth={1.5} className="icon-muted" />
+          <span>Alerts</span>
           <span className="tab-count">{alerts.length}</span>
         </button>
       </div>
@@ -56,20 +57,9 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
       <div className="rail-scroll">
         {tab === 'emitters' ? (
           emitters.length === 0 ? (
-            <div
-              style={{
-                padding: '28px 14px',
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                lineHeight: 1.6,
-              }}
-            >
-              NO ACTIVE HOSTILE EMITTERS TRIANGULATED IN CURRENT SECTOR.
-              <br />
-              Use <span style={{ color: 'var(--cyan)' }}>Inject Threat</span> or pair a mobile
-              sensor to trigger real-time EW localization.
+            <div className="rail-empty">
+              No active emitters localized in this sector. Use Inject threat or pair a phone sensor
+              to record a live wave.
             </div>
           ) : (
             emitters.map((em) => {
@@ -89,25 +79,24 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
                   }}
                 >
                   <div className="emitter-card-top">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div className="emitter-id-row">
                       {em.threat_type === 'jamming' ? (
-                        <Radio size={14} color="#ff3b5c" />
+                        <Radio size={16} strokeWidth={1.5} className="icon-muted" />
                       ) : (
-                        <ShieldAlert size={14} color="#ffb020" />
+                        <ShieldAlert size={16} strokeWidth={1.5} className="icon-muted" />
                       )}
                       <span className="emitter-id">{em.id}</span>
-                      <span className={`badge ${em.threat_type}`}>
-                        {em.threat_type.toUpperCase()}
+                      <span className={`tag tag-${em.threat_type}`}>
+                        {THREAT_LABEL[em.threat_type]}
                       </span>
                     </div>
 
                     {!em.aircraft_visible && (
                       <span
-                        className="badge blind"
-                        title="Ground-level RF emitter invisible to high-altitude aircraft ADS-B / GPSJam.org"
+                        className="blind-flag"
+                        title="Ground-level emitter absent from high-altitude aircraft ADS-B coverage"
                       >
-                        <EyeOff size={10} />
-                        BLIND TO ADS-B
+                        Missed by ADS-B
                       </span>
                     )}
                   </div>
@@ -116,25 +105,23 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
 
                   <div className="emitter-grid">
                     <div>
-                      <span className="emitter-kv-label">EST. POSITION</span>
+                      <span className="emitter-kv-label">Position</span>
                       <span className="emitter-kv-val">
                         {formatCoord(em.estimated_lat, 'lat')} {formatCoord(em.estimated_lon, 'lon')}
                       </span>
                     </div>
                     <div>
-                      <span className="emitter-kv-label">CEP UNCERTAINTY</span>
-                      <span className="emitter-kv-val" style={{ color: 'var(--cyan)' }}>
-                        ±{formatDistance(em.cep_radius_m)}
-                      </span>
+                      <span className="emitter-kv-label">CEP radius</span>
+                      <span className="emitter-kv-val">±{formatDistance(em.cep_radius_m)}</span>
                     </div>
                     <div>
-                      <span className="emitter-kv-label">EST. ERP</span>
+                      <span className="emitter-kv-label">Estimated ERP</span>
                       <span className="emitter-kv-val">{Math.round(em.estimated_erp_w)} W</span>
                     </div>
                     <div>
-                      <span className="emitter-kv-label">CORROBORATION</span>
+                      <span className="emitter-kv-label">Corroboration</span>
                       <span className="emitter-kv-val">
-                        {em.corroborating_nodes} nodes ({formatPercent(em.confidence)})
+                        {em.corroborating_nodes} nodes · {formatPercent(em.confidence)}
                       </span>
                     </div>
                   </div>
@@ -143,17 +130,7 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
             })
           )
         ) : alerts.length === 0 ? (
-          <div
-            style={{
-              padding: '28px 14px',
-              textAlign: 'center',
-              color: 'var(--text-muted)',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-            }}
-          >
-            AWAITING LIVE EW TELEMETRY EVENTS...
-          </div>
+          <div className="rail-empty">Waiting for live telemetry events in this sector.</div>
         ) : (
           alerts.map((al) => (
             <div
@@ -170,16 +147,16 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
               }}
             >
               <div className="alert-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                  <span className={`badge ${al.classification}`}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <span className={`tag tag-${al.classification}`}>
                     {CLASSIFICATION_LABEL[al.classification]}
                   </span>
                   <span
                     className="mono"
                     style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      color: 'var(--text-primary)',
+                      fontSize: 12,
+                      fontWeight: 500,
+                      color: 'var(--fg)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -188,25 +165,18 @@ export const ThreatFeed: React.FC<ThreatFeedProps> = ({
                     {al.device_id}
                   </span>
                 </div>
-                <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                <span className="mono" style={{ fontSize: 11, color: 'var(--fg-muted)', flexShrink: 0 }}>
                   {formatUtcTime(al.timestamp)}
                 </span>
               </div>
+
               <div className="alert-summary">{al.summary}</div>
-              <div
-                className="mono"
-                style={{
-                  marginTop: 5,
-                  fontSize: 10,
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                }}
-              >
+
+              <div className="alert-meta">
                 <span>
                   {formatCoord(al.lat, 'lat')} {formatCoord(al.lon, 'lon')}
                 </span>
-                <span>CONF {formatPercent(al.confidence)}</span>
+                <span>Confidence {formatPercent(al.confidence)}</span>
               </div>
             </div>
           ))

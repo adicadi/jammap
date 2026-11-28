@@ -47,11 +47,11 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
     if (!open) return;
     let active = true;
     QRCode.toDataURL(sensorUrl, {
-      width: 240,
+      width: 224,
       margin: 2,
       color: {
-        dark: '#070b12',
-        light: '#f1f5f9',
+        dark: '#121417',
+        light: '#f4f4f0',
       },
     })
       .then((url) => {
@@ -102,64 +102,59 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
       <div className="modal-card">
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Smartphone size={16} color="#00e5ff" />
-            <span
-              id="qr-modal-title"
-              className="mono"
-              style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '0.08em' }}
-            >
-              PAIR FIELD SENSOR NODE (PWA)
+            <Smartphone size={16} strokeWidth={1.5} className="icon-muted" />
+            <span id="qr-modal-title" style={{ fontSize: 15, fontWeight: 500 }}>
+              Pair field sensor
             </span>
           </div>
           <button
             type="button"
-            className="tac-btn"
-            style={{ padding: '0 7px', height: 26 }}
+            className="btn btn-icon-only btn-sm"
             onClick={onClose}
             aria-label="Close modal"
           >
-            <X size={14} />
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
         <div className="modal-body">
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-            Scan with any smartphone on the same Wi-Fi network to turn it into a live JAMMAP
-            terrestrial GNSS &amp; IMU sensor with offline Store-and-Forward capability.
+          <div style={{ fontSize: 13, color: 'var(--fg-secondary)', lineHeight: 1.55 }}>
+            Scan with a smartphone to open the Jammap field sensor with live GPS, IMU velocity, and
+            offline store-and-forward sync.
           </div>
 
           <div
             style={{
               display: 'flex',
               justifyContent: 'center',
-              padding: '12px',
-              background: '#070b12',
-              border: '1px solid var(--border-hairline)',
+              padding: 16,
+              background: '#f4f4f0',
+              border: '1px solid var(--line)',
               borderRadius: 6,
             }}
           >
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
-                alt="JAMMAP Mobile Field Sensor QR Code"
-                width={220}
-                height={220}
-                style={{ borderRadius: 4, display: 'block' }}
+                alt="Jammap field sensor QR code"
+                width={216}
+                height={216}
+                style={{ display: 'block', borderRadius: 4 }}
               />
             ) : (
               <div
                 className="mono"
                 style={{
-                  width: 220,
-                  height: 220,
+                  width: 216,
+                  height: 216,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--text-muted)',
-                  fontSize: 11,
+                  color: '#697079',
+                  fontSize: 12,
                 }}
               >
-                GENERATING QR...
+                Generating QR...
               </div>
             )}
           </div>
@@ -170,68 +165,64 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 5,
+                marginBottom: 8,
               }}
             >
               <label
                 htmlFor="lan-host-input"
-                className="mono"
-                style={{
-                  fontSize: 10,
-                  color: 'var(--text-muted)',
-                  letterSpacing: '0.08em',
-                }}
+                style={{ fontSize: 12, color: 'var(--fg-muted)', fontWeight: 500 }}
               >
-                SENSOR HOST ORIGIN (AUTO-DETECTED)
+                Sensor host origin
               </label>
               <button
                 type="button"
-                className="tac-btn"
-                style={{ height: 22, padding: '0 7px', fontSize: 10 }}
+                className="btn btn-sm"
                 onClick={() => void syncNetworkEndpoints()}
                 title="Re-check public HTTPS tunnel and LAN IP"
               >
-                <RefreshCw size={10} />
+                <RefreshCw size={16} strokeWidth={1.5} />
                 <span>Refresh</span>
               </button>
             </div>
+
             <input
               id="lan-host-input"
               type="text"
-              className="tac-input"
+              className="field-input"
               value={baseOrigin}
               onChange={(e) => setBaseOrigin(e.target.value)}
               placeholder="https://xxxx.lhr.life or http://192.168.1.118:5173"
             />
+
             {publicUrl && normalizedOrigin === publicUrl ? (
               <div
                 className="mono"
                 style={{
-                  marginTop: 5,
-                  fontSize: 10,
+                  marginTop: 8,
+                  fontSize: 12,
                   color: 'var(--nominal)',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 5,
+                  gap: 8,
                   lineHeight: 1.4,
                 }}
               >
-                <Wifi size={11} />
-                <span>PUBLIC HTTPS TUNNEL ACTIVE — WORKS ON ANY 5G / WI-FI PHONE + LIVE GPS</span>
+                <Wifi size={16} strokeWidth={1.5} />
+                <span>Public HTTPS tunnel active for cellular and Wi-Fi phones</span>
               </div>
             ) : isLocalhost ? (
               <div
                 className="mono"
                 style={{
-                  marginTop: 5,
-                  fontSize: 10,
+                  marginTop: 8,
+                  fontSize: 12,
                   color: 'var(--spoofing)',
-                  lineHeight: 1.4,
+                  lineHeight: 1.45,
                 }}
               >
-                Tip: Replace <code>localhost</code> with your Mac&apos;s LAN IP
-                {lanIp ? ` (http://${lanIp}:5173)` : ''} or run <code>./scripts/run_dev.sh</code>{' '}
-                to auto-open a public HTTPS phone tunnel.
+                Replace localhost with your LAN IP
+                {lanIp ? ` (http://${lanIp}:5173)` : ''} or run ./scripts/run_dev.sh to open a
+                public HTTPS tunnel.
               </div>
             ) : null}
           </div>
@@ -242,17 +233,17 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 8,
-              background: '#070b12',
-              border: '1px solid var(--border-hairline)',
-              borderRadius: 4,
-              padding: '7px 10px',
+              background: 'var(--bg)',
+              border: '1px solid var(--line)',
+              borderRadius: 6,
+              padding: '8px 12px',
             }}
           >
             <span
               className="mono"
               style={{
-                fontSize: 11,
-                color: 'var(--cyan)',
+                fontSize: 12,
+                color: 'var(--fg-secondary)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -260,19 +251,22 @@ export const QrModal: React.FC<QrModalProps> = ({ open, onClose }) => {
             >
               {sensorUrl}
             </span>
-            <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-              <button type="button" className="tac-btn" onClick={handleCopy}>
-                {copied ? <Check size={12} color="#10b981" /> : <Copy size={12} />}
+            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+              <button type="button" className="btn btn-sm" onClick={handleCopy}>
+                {copied ? (
+                  <Check size={16} strokeWidth={1.5} />
+                ) : (
+                  <Copy size={16} strokeWidth={1.5} />
+                )}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
               <a
                 href="/sensor"
                 target="_blank"
                 rel="noreferrer"
-                className="tac-btn primary"
-                style={{ textDecoration: 'none' }}
+                className="btn btn-sm btn-primary"
               >
-                <ExternalLink size={12} />
+                <ExternalLink size={16} strokeWidth={1.5} />
                 <span>Open</span>
               </a>
             </div>

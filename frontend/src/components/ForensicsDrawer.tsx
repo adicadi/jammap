@@ -1,21 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Check,
-  Copy,
-  Download,
-  EyeOff,
-  Radio,
-  Satellite,
-  ShieldAlert,
-  Wifi,
-  WifiOff,
-  X,
-} from 'lucide-react';
+import { Check, Copy, Download, Radio, Satellite, ShieldAlert, Wifi, WifiOff, X } from 'lucide-react';
 import type { Emitter, NodeHistoryPoint, SensorNode } from '../types';
 import { fetchEmitterCot } from '../api/client';
 import {
-  CLASSIFICATION_COLOR,
   CLASSIFICATION_LABEL,
+  THREAT_LABEL,
   downloadTextFile,
   formatCoord,
   formatDeviceType,
@@ -23,10 +12,14 @@ import {
   formatPercent,
   formatSigned,
   formatUtcTime,
+  getClassificationColor,
+  getDataPalette,
   isHardwareNode,
+  type ThemeMode,
 } from '../utils/tactical';
 
 interface ForensicsDrawerProps {
+  theme: ThemeMode;
   node: SensorNode | null;
   emitter: Emitter | null;
   allNodes: SensorNode[];
@@ -34,7 +27,278 @@ interface ForensicsDrawerProps {
   onSelectNodeById: (nodeId: string) => void;
 }
 
-const SignalTimelineChart: React.FC<{ node: SensorNode }> = ({ node }) => {
+const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ node, theme }) => {
+  const p = getDataPalette(theme);
+  const W = 384;
+  const H = 196;
+  const pad = { top: 16, right: 16, bottom: 28, left: 36 };
+  const plotW = W - pad.left - pad.right;
+  const plotH = H - pad.top - pad.bottom;
+
+  const xMin = -12;
+  const xMax = 2;
+  const yMin = 10;
+  const yMax = 50;
+
+  const xPos = (agc: number) => {
+    const c = Math.max(xMin, Math.min(xMax, agc));
+    return pad.left + ((c - xMin) / (xMax - xMin)) * plotW;
+  };
+  const yPos = (cn0: number) => {
+    const c = Math.max(yMin, Math.min(yMax, cn0));
+    return pad.top + ((yMax - c) / (yMax - yMin)) * plotH;
+  };
+
+  const xSplit = xPos(-3.5);
+  const yLow = yPos(26);
+  const ySpoof = yPos(34);
+
+  const markerColor = getClassificationColor(node.classification, theme);
+  const agcAvailable = node.agc_delta_db != null && Number.isFinite(node.agc_delta_db);
+  const px = xPos(agcAvailable ? (node.agc_delta_db as number) : 0);
+  const py = yPos(node.mean_cn0_dbhz);
+
+  const trail = (node.history || []).slice(-10);
+
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      style={{
+        width: '100%',
+        height: 'auto',
+        display: 'block',
+        background: p.surface,
+        borderRadius: 6,
+        border: `1px solid ${p.line}`,
+      }}
+      role="img"
+      aria-label="C/N0 versus AGC delta diagnostic quadrant plot"
+    >
+      {/* Subtle jamming region tint only */}
+      <rect
+        x={pad.left}
+        y={yLow}
+        width={xSplit - pad.left}
+        height={pad.top + plotH - yLow}
+        fill={p.jamming}
+        fillOpacity="0.07"
+      />
+
+      {/* Horizontal and vertical graticule lines */}
+      {[20, 30, 40].map((v) => (
+        <line
+          key={`gy-${v}`}
+          x1={pad.left}
+          y1={yPos(v)}
+          x2={pad.left + plotW}
+          y2={yPos(v)}
+          stroke={p.line}
+          strokeWidth="1"
+        />
+      ))}
+      {[-8, 0].map((v) => (
+        <line
+          key={`gx-${v}`}
+          x1={xPos(v)}
+          y1={pad.top}
+          x2={xPos(v)}
+          y2={pad.top + plotH}
+          stroke={p.line}
+          strokeWidth="1"
+        />
+      ))}
+
+      {/* Threshold rules */}
+      <line
+        x1={xSplit}
+        y1={pad.top}
+        x2={xSplit}
+        y2={pad.top + plotH}
+        stroke={p.fgMuted}
+        strokeDasharray="4 3"
+        strokeWidth="1"
+      />
+      <line
+        x1={pad.left}
+        y1={yLow}
+        x2={pad.left + plotW}
+        y2={yLow}
+        stroke={p.fgMuted}
+        strokeDasharray="4 3"
+        strokeWidth="1"
+      />
+      <line
+        x1={xSplit}
+        y1={ySpoof}
+        x2={pad.left + plotW}
+        y2={ySpoof}
+        stroke={p.lineStrong}
+        strokeOpacity="0.35"
+        strokeDasharray="3 3"
+        strokeWidth="1"
+      />
+
+      {/* Quiet quadrant labels */}
+      <text
+        x={pad.left + 8}
+        y={pad.top + plotH - 8}
+        fill={p.jammingInk}
+        fontSize="10"
+        fontWeight="500"
+        fontFamily="IBM Plex Mono, monospace"
+      >
+        Jamming
+      </text>
+      <text
+        x={pad.left + plotW - 8}
+        y={pad.top + plotH - 8}
+        textAnchor="end"
+        fill={p.fgMuted}
+        fontSize="10"
+        fontFamily="IBM Plex Mono, monospace"
+      >
+        Multipath
+      </text>
+      <text
+        x={pad.left + plotW - 8}
+        y={yLow - 6}
+        textAnchor="end"
+        fill={p.fgSecondary}
+        fontSize="10"
+        fontFamily="IBM Plex Mono, monospace"
+      >
+        Nominal
+      </text>
+      <text
+        x={pad.left + plotW - 8}
+        y={pad.top + 14}
+        textAnchor="end"
+        fill={p.spoofing}
+        fontSize="10"
+        fontFamily="IBM Plex Mono, monospace"
+      >
+        Spoofing
+      </text>
+
+      {/* Historical breadcrumb samples */}
+      {trail.map((pt, i) => {
+        if (pt.agc_delta_db == null || !Number.isFinite(pt.agc_delta_db)) return null;
+        return (
+          <circle
+            key={`${pt.timestamp}-${i}`}
+            cx={xPos(pt.agc_delta_db)}
+            cy={yPos(pt.mean_cn0_dbhz)}
+            r="2.2"
+            fill={p.fgMuted}
+            fillOpacity={0.25 + (i / Math.max(trail.length, 1)) * 0.45}
+          />
+        );
+      })}
+
+      {/* Selected node plotted reticle */}
+      {agcAvailable ? (
+        <>
+          <line
+            x1={px}
+            y1={pad.top}
+            x2={px}
+            y2={pad.top + plotH}
+            stroke={markerColor}
+            strokeOpacity="0.35"
+            strokeWidth="1"
+          />
+          <line
+            x1={pad.left}
+            y1={py}
+            x2={pad.left + plotW}
+            y2={py}
+            stroke={markerColor}
+            strokeOpacity="0.35"
+            strokeWidth="1"
+          />
+          <circle cx={px} cy={py} r="7" fill="none" stroke={markerColor} strokeWidth="1.25" />
+          <circle cx={px} cy={py} r="3" fill={markerColor} />
+        </>
+      ) : (
+        <>
+          <line
+            x1={pad.left}
+            y1={py}
+            x2={pad.left + plotW}
+            y2={py}
+            stroke={markerColor}
+            strokeDasharray="3 3"
+            strokeWidth="1.2"
+          />
+          <text
+            x={pad.left + 8}
+            y={py - 5}
+            fill={p.fgSecondary}
+            fontSize="9.5"
+            fontFamily="IBM Plex Mono, monospace"
+          >
+            AGC unavailable · C/N0 {node.mean_cn0_dbhz.toFixed(1)} dB-Hz
+          </text>
+        </>
+      )}
+
+      {/* Plot border frame */}
+      <rect
+        x={pad.left}
+        y={pad.top}
+        width={plotW}
+        height={plotH}
+        fill="none"
+        stroke={p.lineStrong}
+        strokeWidth="1"
+      />
+
+      {/* Y axis ticks */}
+      {[10, 20, 30, 40, 50].map((v) => (
+        <text
+          key={v}
+          x={pad.left - 6}
+          y={yPos(v) + 3}
+          textAnchor="end"
+          fill={p.fgMuted}
+          fontSize="9"
+          fontFamily="IBM Plex Mono, monospace"
+        >
+          {v}
+        </text>
+      ))}
+
+      {/* X axis ticks */}
+      {[-12, -8, -3.5, 0, 2].map((v) => (
+        <text
+          key={v}
+          x={xPos(v)}
+          y={H - 13}
+          textAnchor="middle"
+          fill={v === -3.5 ? p.jammingInk : p.fgMuted}
+          fontSize="9"
+          fontFamily="IBM Plex Mono, monospace"
+        >
+          {v}
+        </text>
+      ))}
+
+      <text
+        x={pad.left + plotW / 2}
+        y={H - 2}
+        textAnchor="middle"
+        fill={p.fgMuted}
+        fontSize="9"
+        fontFamily="IBM Plex Mono, monospace"
+      >
+        AGC delta (dB)
+      </text>
+    </svg>
+  );
+};
+
+const SignalTimelineChart: React.FC<{ node: SensorNode; theme: ThemeMode }> = ({ node, theme }) => {
+  const p = getDataPalette(theme);
   const points: NodeHistoryPoint[] =
     node.history && node.history.length >= 2
       ? node.history
@@ -55,9 +319,9 @@ const SignalTimelineChart: React.FC<{ node: SensorNode }> = ({ node }) => {
           },
         ];
 
-  const W = 396;
+  const W = 384;
   const H = 148;
-  const pad = { top: 14, right: 38, bottom: 22, left: 34 };
+  const pad = { top: 20, right: 36, bottom: 22, left: 32 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
 
@@ -78,48 +342,52 @@ const SignalTimelineChart: React.FC<{ node: SensorNode }> = ({ node }) => {
   };
 
   const cn0Path = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yCn0(p.mean_cn0_dbhz).toFixed(1)}`)
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yCn0(pt.mean_cn0_dbhz).toFixed(1)}`)
     .join(' ');
+
   const agcSegments: string[] = [];
-  let inAgcSegment = false;
-  points.forEach((p, i) => {
-    if (p.agc_delta_db != null && Number.isFinite(p.agc_delta_db)) {
+  let inAgc = false;
+  points.forEach((pt, i) => {
+    if (pt.agc_delta_db != null && Number.isFinite(pt.agc_delta_db)) {
       agcSegments.push(
-        `${inAgcSegment ? 'L' : 'M'} ${xAt(i).toFixed(1)} ${yAgc(p.agc_delta_db).toFixed(1)}`,
+        `${inAgc ? 'L' : 'M'} ${xAt(i).toFixed(1)} ${yAgc(pt.agc_delta_db).toFixed(1)}`,
       );
-      inAgcSegment = true;
+      inAgc = true;
     } else {
-      inAgcSegment = false;
+      inAgc = false;
     }
   });
   const agcPath = agcSegments.join(' ');
-  const hasAgcData = agcSegments.length > 0;
-
-  const agcColor =
-    node.agc_delta_db != null && node.agc_delta_db <= -3.5 ? '#ff3b5c' : '#ffb020';
+  const hasAgc = agcSegments.length > 0;
   const last = points[points.length - 1];
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      style={{ width: '100%', height: 'auto', display: 'block', background: '#070b12', borderRadius: 4, border: '1px solid #1b263b' }}
+      style={{
+        width: '100%',
+        height: 'auto',
+        display: 'block',
+        background: p.surface,
+        borderRadius: 6,
+        border: `1px solid ${p.line}`,
+      }}
       role="img"
-      aria-label="Dual-axis C/N0 and AGC delta signal timeline"
+      aria-label="Dual-trace C/N0 and AGC delta signal timeline"
     >
       {/* Horizontal gridlines */}
       {[10, 20, 30, 40].map((v) => {
         const y = yCn0(v);
         return (
           <g key={v}>
-            <line x1={pad.left} y1={y} x2={W - pad.right} y2={y} stroke="#162134" strokeWidth="1" />
+            <line x1={pad.left} y1={y} x2={W - pad.right} y2={y} stroke={p.line} strokeWidth="1" />
             <text
-              x={pad.left - 5}
+              x={pad.left - 6}
               y={y + 3}
               textAnchor="end"
-              fill="#00e5ff"
-              fillOpacity="0.7"
-              fontSize="8.5"
-              fontFamily="JetBrains Mono, monospace"
+              fill={p.fgMuted}
+              fontSize="9"
+              fontFamily="IBM Plex Mono, monospace"
             >
               {v}
             </text>
@@ -127,87 +395,89 @@ const SignalTimelineChart: React.FC<{ node: SensorNode }> = ({ node }) => {
         );
       })}
 
-      {/* Right Y axis labels for AGC Delta */}
-      {[0, -4, -8, -12].map((v) => {
-        const y = yAgc(v);
-        return (
-          <text
-            key={v}
-            x={W - pad.right + 5}
-            y={y + 3}
-            textAnchor="start"
-            fill="#ffb020"
-            fillOpacity="0.8"
-            fontSize="8.5"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            {v > 0 ? `+${v}` : v}
-          </text>
-        );
-      })}
+      {/* Right Y axis ticks for AGC delta */}
+      {[0, -4, -8, -12].map((v) => (
+        <text
+          key={v}
+          x={W - pad.right + 6}
+          y={yAgc(v) + 3}
+          textAnchor="start"
+          fill={p.jammingInk}
+          fontSize="9"
+          fontFamily="IBM Plex Mono, monospace"
+        >
+          {v}
+        </text>
+      ))}
 
-      {/* Jamming AGC threshold (-3.5 dB) */}
+      {/* -3.5 dB jamming threshold */}
       <line
         x1={pad.left}
         y1={yAgc(-3.5)}
         x2={W - pad.right}
         y2={yAgc(-3.5)}
-        stroke="#ff3b5c"
+        stroke={p.jamming}
         strokeOpacity="0.45"
         strokeDasharray="3 3"
         strokeWidth="1"
       />
 
-      {/* C/N0 line */}
-      <path d={cn0Path} fill="none" stroke="#00e5ff" strokeWidth="2" strokeLinejoin="round" />
+      {/* C/N0 trace (primary ink) */}
+      <path d={cn0Path} fill="none" stroke={p.fg} strokeWidth="1.75" strokeLinejoin="round" />
 
-      {/* AGC delta line (omitted when chipset lacks AGC telemetry) */}
-      {hasAgcData && (
-        <path d={agcPath} fill="none" stroke={agcColor} strokeWidth="1.8" strokeLinejoin="round" />
+      {/* AGC delta trace (signal vermilion) */}
+      {hasAgc && (
+        <path
+          d={agcPath}
+          fill="none"
+          stroke={p.jamming}
+          strokeWidth="1.75"
+          strokeLinejoin="round"
+        />
       )}
 
       {/* Latest sample markers */}
       <circle
         cx={xAt(points.length - 1)}
         cy={yCn0(last.mean_cn0_dbhz)}
-        r="3.5"
-        fill="#00e5ff"
-        stroke="#070b12"
+        r="3"
+        fill={p.fg}
+        stroke={p.surface}
         strokeWidth="1.2"
       />
       {last.agc_delta_db != null && Number.isFinite(last.agc_delta_db) && (
         <circle
           cx={xAt(points.length - 1)}
           cy={yAgc(last.agc_delta_db)}
-          r="3.5"
-          fill={agcColor}
-          stroke="#070b12"
+          r="3"
+          fill={p.jamming}
+          stroke={p.surface}
           strokeWidth="1.2"
         />
       )}
 
-      {/* Axis headers */}
-      <text x={pad.left} y={10} fill="#00e5ff" fontSize="8" fontFamily="JetBrains Mono, monospace">
+      {/* Legend headers */}
+      <text x={pad.left} y={12} fill={p.fg} fontSize="9.5" fontFamily="IBM Plex Mono, monospace">
         C/N0 (dB-Hz)
       </text>
       <text
         x={W - pad.right}
-        y={10}
+        y={12}
         textAnchor="end"
-        fill={hasAgcData ? agcColor : '#64748b'}
-        fontSize="8"
-        fontFamily="JetBrains Mono, monospace"
+        fill={hasAgc ? p.jammingInk : p.fgMuted}
+        fontSize="9.5"
+        fontFamily="IBM Plex Mono, monospace"
       >
-        {hasAgcData ? 'AGC Δ (dB)' : 'AGC Δ (N/A)'}
+        {hasAgc ? 'AGC delta (dB)' : 'AGC delta (N/A)'}
       </text>
 
       {/* X axis timestamps */}
       <text
         x={pad.left}
         y={H - 5}
-        fill="#586d8a"
-        fontSize="8.5"
-        fontFamily="JetBrains Mono, monospace"
+        fill={p.fgMuted}
+        fontSize="9"
+        fontFamily="IBM Plex Mono, monospace"
       >
         {formatUtcTime(points[0].timestamp)}
       </text>
@@ -215,9 +485,9 @@ const SignalTimelineChart: React.FC<{ node: SensorNode }> = ({ node }) => {
         x={W - pad.right}
         y={H - 5}
         textAnchor="end"
-        fill="#8ea3c1"
-        fontSize="8.5"
-        fontFamily="JetBrains Mono, monospace"
+        fill={p.fgSecondary}
+        fontSize="9"
+        fontFamily="IBM Plex Mono, monospace"
       >
         {formatUtcTime(last.timestamp)}
       </text>
@@ -225,243 +495,8 @@ const SignalTimelineChart: React.FC<{ node: SensorNode }> = ({ node }) => {
   );
 };
 
-const Cn0AgcQuadrantPlot: React.FC<{ node: SensorNode }> = ({ node }) => {
-  const W = 396;
-  const H = 186;
-  const pad = { top: 14, right: 16, bottom: 26, left: 36 };
-  const plotW = W - pad.left - pad.right;
-  const plotH = H - pad.top - pad.bottom;
-
-  // X: AGC Delta (-12 to +2 dB), vertical split at -3.5 dB
-  const xMin = -12;
-  const xMax = 2;
-  // Y: Mean C/N0 (10 to 50 dB-Hz), horizontal splits at 26 dB-Hz and 34 dB-Hz
-  const yMin = 10;
-  const yMax = 50;
-
-  const xPos = (agc: number) => {
-    const c = Math.max(xMin, Math.min(xMax, agc));
-    return pad.left + ((c - xMin) / (xMax - xMin)) * plotW;
-  };
-  const yPos = (cn0: number) => {
-    const c = Math.max(yMin, Math.min(yMax, cn0));
-    return pad.top + ((yMax - c) / (yMax - yMin)) * plotH;
-  };
-
-  const xSplit = xPos(-3.5);
-  const yLow = yPos(26);
-  const ySpoof = yPos(34);
-
-  const markerColor = CLASSIFICATION_COLOR[node.classification] || '#00e5ff';
-  const agcAvailable = node.agc_delta_db != null && Number.isFinite(node.agc_delta_db);
-  const px = xPos(agcAvailable ? (node.agc_delta_db as number) : 0);
-  const py = yPos(node.mean_cn0_dbhz);
-
-  const trail = (node.history || []).slice(-10);
-
-  return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      style={{ width: '100%', height: 'auto', display: 'block', background: '#070b12', borderRadius: 4, border: '1px solid #1b263b' }}
-      role="img"
-      aria-label="C/N0 versus AGC Delta RF diagnostic quadrant plot"
-    >
-      {/* Quadrant fills */}
-      {/* Top band / Spoofing zone (C/N0 >= 34, AGC > -3.5) */}
-      <rect
-        x={xSplit}
-        y={pad.top}
-        width={pad.left + plotW - xSplit}
-        height={ySpoof - pad.top}
-        fill="#ffb020"
-        fillOpacity="0.11"
-      />
-      {/* Nominal zone (26 <= C/N0 < 34, AGC > -3.5) */}
-      <rect
-        x={xSplit}
-        y={ySpoof}
-        width={pad.left + plotW - xSplit}
-        height={yLow - ySpoof}
-        fill="#10b981"
-        fillOpacity="0.12"
-      />
-      {/* Tunnel / Multipath zone (C/N0 < 26, AGC > -3.5) */}
-      <rect
-        x={xSplit}
-        y={yLow}
-        width={pad.left + plotW - xSplit}
-        height={pad.top + plotH - yLow}
-        fill="#a855f7"
-        fillOpacity="0.14"
-      />
-      {/* Barrage Jamming zone (C/N0 < 26, AGC <= -3.5) */}
-      <rect
-        x={pad.left}
-        y={yLow}
-        width={xSplit - pad.left}
-        height={pad.top + plotH - yLow}
-        fill="#ff3b5c"
-        fillOpacity="0.16"
-      />
-      {/* High-power broadband / compressed front-end upper left */}
-      <rect
-        x={pad.left}
-        y={pad.top}
-        width={xSplit - pad.left}
-        height={yLow - pad.top}
-        fill="#ff3b5c"
-        fillOpacity="0.06"
-      />
-
-      {/* Threshold divider lines */}
-      <line
-        x1={xSplit}
-        y1={pad.top}
-        x2={xSplit}
-        y2={pad.top + plotH}
-        stroke="#475569"
-        strokeDasharray="4 3"
-        strokeWidth="1"
-      />
-      <line
-        x1={pad.left}
-        y1={yLow}
-        x2={pad.left + plotW}
-        y2={yLow}
-        stroke="#475569"
-        strokeDasharray="4 3"
-        strokeWidth="1"
-      />
-      <line
-        x1={xSplit}
-        y1={ySpoof}
-        x2={pad.left + plotW}
-        y2={ySpoof}
-        stroke="#ffb020"
-        strokeOpacity="0.45"
-        strokeDasharray="3 3"
-        strokeWidth="1"
-      />
-
-      {/* Quadrant Labels */}
-      <text
-        x={pad.left + 6}
-        y={pad.top + plotH - 8}
-        fill="#ff6b84"
-        fontSize="8.5"
-        fontWeight="700"
-        fontFamily="JetBrains Mono, monospace"
-      >
-        BARRAGE JAMMING
-      </text>
-      <text
-        x={pad.left + plotW - 6}
-        y={pad.top + plotH - 8}
-        textAnchor="end"
-        fill="#c78aff"
-        fontSize="8.5"
-        fontWeight="700"
-        fontFamily="JetBrains Mono, monospace"
-      >
-        TUNNEL / MULTIPATH
-      </text>
-      <text
-        x={pad.left + plotW - 6}
-        y={yLow - 6}
-        textAnchor="end"
-        fill="#34d399"
-        fontSize="8.5"
-        fontWeight="700"
-        fontFamily="JetBrains Mono, monospace"
-      >
-        NOMINAL
-      </text>
-      <text
-        x={pad.left + plotW - 6}
-        y={pad.top + 12}
-        textAnchor="end"
-        fill="#ffc554"
-        fontSize="8.5"
-        fontWeight="700"
-        fontFamily="JetBrains Mono, monospace"
-      >
-        SPOOFING ZONE (+CLK/IMU)
-      </text>
-
-      {/* Historical breadcrumb dots */}
-      {trail.map((pt, i) => {
-        const ptAgc =
-          pt.agc_delta_db != null && Number.isFinite(pt.agc_delta_db) ? pt.agc_delta_db : 0;
-        return (
-          <circle
-            key={`${pt.timestamp}-${i}`}
-            cx={xPos(ptAgc)}
-            cy={yPos(pt.mean_cn0_dbhz)}
-            r="2.4"
-            fill={CLASSIFICATION_COLOR[pt.classification] || '#94a3b8'}
-            fillOpacity={0.22 + (i / Math.max(trail.length, 1)) * 0.45}
-          />
-        );
-      })}
-
-      {/* Live node crosshair & glowing dot */}
-      <line x1={px} y1={pad.top} x2={px} y2={pad.top + plotH} stroke={markerColor} strokeOpacity="0.35" strokeWidth="1" />
-      <line x1={pad.left} y1={py} x2={pad.left + plotW} y2={py} stroke={markerColor} strokeOpacity="0.35" strokeWidth="1" />
-      <circle cx={px} cy={py} r="8" fill={markerColor} fillOpacity="0.22" />
-      <circle cx={px} cy={py} r="4.5" fill={markerColor} stroke="#070b12" strokeWidth="1.5" />
-
-      {/* Axes border & ticks */}
-      <rect
-        x={pad.left}
-        y={pad.top}
-        width={plotW}
-        height={plotH}
-        fill="none"
-        stroke="#24324a"
-        strokeWidth="1"
-      />
-
-      {[10, 20, 30, 40, 50].map((v) => (
-        <text
-          key={v}
-          x={pad.left - 5}
-          y={yPos(v) + 3}
-          textAnchor="end"
-          fill="#64748b"
-          fontSize="8.5"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          {v}
-        </text>
-      ))}
-      {[-12, -8, -3.5, 0, 2].map((v) => (
-        <text
-          key={v}
-          x={xPos(v)}
-          y={H - 12}
-          textAnchor="middle"
-          fill={v === -3.5 ? '#ff6b84' : '#64748b'}
-          fontSize="8"
-          fontFamily="JetBrains Mono, monospace"
-        >
-          {v}
-        </text>
-      ))}
-      <text
-        x={pad.left + plotW / 2}
-        y={H - 2}
-        textAnchor="middle"
-        fill="#8ea3c1"
-        fontSize="8"
-        fontFamily="JetBrains Mono, monospace"
-      >
-        AGC DELTA (dB) — FRONT-END COMPRESSION ← → NOMINAL
-      </text>
-    </svg>
-  );
-};
-
 export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
+  theme,
   node,
   emitter,
   allNodes,
@@ -515,7 +550,7 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
       setCopiedCot(true);
       window.setTimeout(() => setCopiedCot(false), 1800);
     } catch {
-      // ignore
+      // ignore clipboard errors
     }
   };
 
@@ -525,28 +560,26 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
   };
 
   return (
-    <section className="forensics-drawer" aria-label="RF Signal Forensics Inspector">
+    <section className="forensics-drawer" aria-label="Signal forensics inspector">
       {node && (
         <>
           <div className="drawer-header">
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                <span className={`badge ${node.classification}`}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span className={`tag tag-${node.classification}`}>
                   {CLASSIFICATION_LABEL[node.classification]}
                 </span>
-                <span className="mono" style={{ fontSize: 13.5, fontWeight: 700 }}>
+                <span className="mono" style={{ fontSize: 14, fontWeight: 500 }}>
                   {node.device_id}
                 </span>
-                {isHardwareNode(node.device_type) && (
-                  <span className="badge cyan">LIVE HARDWARE</span>
-                )}
+                {isHardwareNode(node.device_type) && <span className="tag">Paired hardware</span>}
               </div>
               <div
                 className="mono"
                 style={{
-                  fontSize: 10.5,
-                  color: 'var(--text-secondary)',
-                  marginTop: 4,
+                  fontSize: 12,
+                  color: 'var(--fg-secondary)',
+                  marginTop: 6,
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
@@ -554,50 +587,49 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                 }}
               >
                 <span>{formatDeviceType(node.device_type)}</span>
-                <span>•</span>
+                <span>·</span>
                 <span>
                   {formatCoord(node.lat, 'lat')} {formatCoord(node.lon, 'lon')}
                 </span>
-                <span>•</span>
+                <span>·</span>
                 <span>{formatUtcTime(node.last_seen)}</span>
               </div>
             </div>
+
             <button
               type="button"
-              className="tac-btn"
-              style={{ padding: '0 7px', height: 26 }}
+              className="btn btn-icon-only btn-sm"
               onClick={onClose}
               aria-label="Close forensics drawer"
             >
-              <X size={14} />
+              <X size={16} strokeWidth={1.5} />
             </button>
           </div>
 
           <div className="drawer-body">
-            {/* Delivery Mode + Key Telemetry Metrics */}
             <div className="telemetry-mini-grid">
               <div className="mini-stat">
-                <div className="mini-stat-label">MEAN C/N0</div>
-                <div className="mini-stat-val" style={{ color: 'var(--cyan)' }}>
-                  {node.mean_cn0_dbhz.toFixed(1)} <span style={{ fontSize: 9.5 }}>dB-Hz</span>
+                <div className="mini-stat-label">Mean C/N0</div>
+                <div className="mini-stat-val">
+                  {node.mean_cn0_dbhz.toFixed(1)}{' '}
+                  <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>dB-Hz</span>
                 </div>
               </div>
               <div className="mini-stat">
-                <div className="mini-stat-label">AGC DELTA</div>
+                <div className="mini-stat-label">AGC delta</div>
                 <div
                   className="mini-stat-val"
                   style={{
                     color:
-                      node.agc_delta_db == null
-                        ? 'var(--text-muted)'
-                        : node.agc_delta_db <= -3.5
-                          ? 'var(--jamming)'
-                          : 'var(--nominal)',
+                      node.agc_delta_db != null && node.agc_delta_db <= -3.5
+                        ? 'var(--accent-ink)'
+                        : 'var(--fg)',
                   }}
                 >
                   {node.agc_delta_db != null ? (
                     <>
-                      {formatSigned(node.agc_delta_db)} <span style={{ fontSize: 9.5 }}>dB</span>
+                      {formatSigned(node.agc_delta_db)}{' '}
+                      <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>dB</span>
                     </>
                   ) : (
                     'N/A'
@@ -605,9 +637,12 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                 </div>
               </div>
               <div className="mini-stat">
-                <div className="mini-stat-label">SATS / CONF</div>
+                <div className="mini-stat-label">Satellites</div>
                 <div className="mini-stat-val">
-                  {node.satellites_used} <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>({formatPercent(node.confidence)})</span>
+                  {node.satellites_used}{' '}
+                  <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
+                    ({formatPercent(node.confidence)})
+                  </span>
                 </div>
               </div>
             </div>
@@ -617,69 +652,67 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '6px 10px',
-                borderRadius: 4,
-                background: 'var(--bg-void)',
-                border: '1px solid var(--border-hairline)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: 10.5,
+                padding: '10px 12px',
+                borderRadius: 6,
+                background: 'var(--bg)',
+                border: '1px solid var(--line)',
+                fontSize: 13,
               }}
             >
-              <span style={{ color: 'var(--text-muted)' }}>DELIVERY CHANNEL</span>
+              <span style={{ color: 'var(--fg-muted)' }}>Delivery channel</span>
               {node.delivery_mode === 'store_forward' ? (
-                <span className="badge spoofing">
-                  <WifiOff size={10} />
-                  STORE-AND-FORWARD BURST
+                <span className="tag tag-spoofing">
+                  <WifiOff size={16} strokeWidth={1.5} />
+                  <span>Store-and-forward burst</span>
                 </span>
               ) : (
-                <span className="badge normal">
-                  <Wifi size={10} />
-                  LIVE TELEMETRY STREAM
+                <span className="tag tag-normal">
+                  <Wifi size={16} strokeWidth={1.5} />
+                  <span>Live stream</span>
                 </span>
               )}
             </div>
 
-            {/* RF Diagnostic Quadrant Plot */}
+            {/* Chart 1: Quadrant Plot */}
             <div className="drawer-section">
               <div className="drawer-section-title">
-                <span>C/N0 vs. AGC RF PHYSICS DIAGNOSTIC</span>
-                <span style={{ color: CLASSIFICATION_COLOR[node.classification] }}>
-                  (
-                  {node.agc_delta_db != null ? `${formatSigned(node.agc_delta_db)} dB` : 'AGC N/A'},{' '}
-                  {node.mean_cn0_dbhz.toFixed(1)} dB-Hz)
+                <span>C/N0 vs. AGC diagnostic</span>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                  {node.agc_delta_db != null ? `${formatSigned(node.agc_delta_db)} dB` : 'AGC N/A'}{' '}
+                  · {node.mean_cn0_dbhz.toFixed(1)} dB-Hz
                 </span>
               </div>
-              <Cn0AgcQuadrantPlot node={node} />
+              <Cn0AgcQuadrantPlot node={node} theme={theme} />
             </div>
 
-            {/* Dual-Axis Signal Timeline */}
+            {/* Chart 2: Dual-Trace Signal Timeline */}
             <div className="drawer-section">
               <div className="drawer-section-title">
-                <span>ROLLING RF SIGNAL TIMELINE</span>
-                <span>{node.history?.length || 1} EPOCHS</span>
+                <span>Signal timeline</span>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                  {node.history?.length || 1} epochs
+                </span>
               </div>
-              <SignalTimelineChart node={node} />
+              <SignalTimelineChart node={node} theme={theme} />
             </div>
 
-            {/* Per-Constellation C/N0 Bars (when available) */}
+            {/* Per-Constellation C/N0 Bars */}
             {node.constellations && Object.keys(node.constellations).length > 0 && (
               <div className="drawer-section">
                 <div className="drawer-section-title">
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <Satellite size={11} color="#00e5ff" />
-                    PER-CONSTELLATION C/N0
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Satellite size={16} strokeWidth={1.5} className="icon-muted" />
+                    <span>Constellation C/N0</span>
                   </span>
-                  <span>MULTI-BAND CHECK</span>
+                  <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                    dB-Hz
+                  </span>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {Object.entries(node.constellations).map(([name, stat]) => {
                     const pct = Math.max(4, Math.min(100, (stat.mean_cn0 / 50) * 100));
-                    const barColor =
-                      stat.mean_cn0 < 24
-                        ? '#ff3b5c'
-                        : stat.mean_cn0 >= 38 && node.classification === 'spoofing'
-                          ? '#ffb020'
-                          : '#00e5ff';
+                    const isLow = stat.mean_cn0 < 24;
                     return (
                       <div key={name}>
                         <div
@@ -687,33 +720,31 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                           style={{
                             display: 'flex',
                             justifyContent: 'space-between',
-                            fontSize: 10.5,
-                            marginBottom: 3,
+                            fontSize: 12,
+                            marginBottom: 4,
                           }}
                         >
-                          <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                          <span style={{ color: 'var(--fg)' }}>
                             {name}{' '}
-                            <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                              ({stat.count} sv)
-                            </span>
+                            <span style={{ color: 'var(--fg-muted)' }}>({stat.count} sv)</span>
                           </span>
-                          <span style={{ color: barColor }}>{stat.mean_cn0.toFixed(1)} dB-Hz</span>
+                          <span style={{ color: isLow ? 'var(--accent-ink)' : 'var(--fg-secondary)' }}>
+                            {stat.mean_cn0.toFixed(1)} dB-Hz
+                          </span>
                         </div>
                         <div
                           style={{
                             height: 6,
-                            background: '#070b12',
+                            background: 'var(--surface-2)',
                             borderRadius: 3,
                             overflow: 'hidden',
-                            border: '1px solid #1b263b',
                           }}
                         >
                           <div
                             style={{
                               width: `${pct}%`,
                               height: '100%',
-                              background: barColor,
-                              transition: 'width 0.3s ease',
+                              background: isLow ? 'var(--accent)' : 'var(--fg-secondary)',
                             }}
                           />
                         </div>
@@ -724,11 +755,13 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
               </div>
             )}
 
-            {/* Classification Reasoning */}
+            {/* Classification Reasons */}
             <div className="drawer-section">
               <div className="drawer-section-title">
-                <span>CLASSIFICATION REASONING</span>
-                <span>SEV {formatPercent(node.severity)}</span>
+                <span>Classification reasons</span>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                  Severity {formatPercent(node.severity)}
+                </span>
               </div>
               {node.reasons && node.reasons.length > 0 ? (
                 <ul className="reason-list">
@@ -737,8 +770,8 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                   ))}
                 </ul>
               ) : (
-                <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                  Nominal GNSS carrier-to-noise and AGC baseline within expected tolerances.
+                <div style={{ fontSize: 13, color: 'var(--fg-muted)' }}>
+                  Carrier-to-noise and AGC baseline are within expected tolerances.
                 </div>
               )}
             </div>
@@ -750,113 +783,104 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
         <>
           <div className="drawer-header">
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 {emitter.threat_type === 'jamming' ? (
-                  <Radio size={15} color="#ff3b5c" />
+                  <Radio size={16} strokeWidth={1.5} className="icon-muted" />
                 ) : (
-                  <ShieldAlert size={15} color="#ffb020" />
+                  <ShieldAlert size={16} strokeWidth={1.5} className="icon-muted" />
                 )}
-                <span className="mono" style={{ fontSize: 14, fontWeight: 700 }}>
+                <span className="mono" style={{ fontSize: 14, fontWeight: 500 }}>
                   {emitter.id}
                 </span>
-                <span className={`badge ${emitter.threat_type}`}>
-                  {emitter.threat_type.toUpperCase()} EMITTER
+                <span className={`tag tag-${emitter.threat_type}`}>
+                  {THREAT_LABEL[emitter.threat_type]}
                 </span>
                 {!emitter.aircraft_visible && (
-                  <span className="badge blind">
-                    <EyeOff size={10} />
-                    BLIND TO ADS-B
-                  </span>
+                  <span className="blind-flag">Missed by ADS-B</span>
                 )}
               </div>
-              <div
-                className="mono"
-                style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 4 }}
-              >
-                {emitter.region_label} • UPDATED {formatUtcTime(emitter.last_updated)}
+              <div className="mono" style={{ fontSize: 12, color: 'var(--fg-secondary)', marginTop: 6 }}>
+                {emitter.region_label} · Updated {formatUtcTime(emitter.last_updated)}
               </div>
             </div>
+
             <button
               type="button"
-              className="tac-btn"
-              style={{ padding: '0 7px', height: 26 }}
+              className="btn btn-icon-only btn-sm"
               onClick={onClose}
               aria-label="Close emitter inspector"
             >
-              <X size={14} />
+              <X size={16} strokeWidth={1.5} />
             </button>
           </div>
 
           <div className="drawer-body">
             <div className="telemetry-mini-grid">
               <div className="mini-stat">
-                <div className="mini-stat-label">CEP RADIUS</div>
-                <div className="mini-stat-val" style={{ color: 'var(--cyan)' }}>
-                  ±{formatDistance(emitter.cep_radius_m)}
-                </div>
+                <div className="mini-stat-label">CEP radius</div>
+                <div className="mini-stat-val">±{formatDistance(emitter.cep_radius_m)}</div>
               </div>
               <div className="mini-stat">
-                <div className="mini-stat-label">EST. ERP</div>
-                <div className="mini-stat-val" style={{ color: 'var(--spoofing)' }}>
-                  {Math.round(emitter.estimated_erp_w)} W
-                </div>
+                <div className="mini-stat-label">Estimated ERP</div>
+                <div className="mini-stat-val">{Math.round(emitter.estimated_erp_w)} W</div>
               </div>
               <div className="mini-stat">
-                <div className="mini-stat-label">CONFIDENCE</div>
-                <div className="mini-stat-val" style={{ color: 'var(--nominal)' }}>
-                  {formatPercent(emitter.confidence)}
-                </div>
+                <div className="mini-stat-label">Confidence</div>
+                <div className="mini-stat-val">{formatPercent(emitter.confidence)}</div>
               </div>
             </div>
 
             <div className="drawer-section">
               <div className="drawer-section-title">
-                <span>GEOLOCATION &amp; COVERAGE</span>
-                <span>{emitter.corroborating_nodes} CORROBORATING NODES</span>
+                <span>Geolocation and coverage</span>
+                <span className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                  {emitter.corroborating_nodes} nodes
+                </span>
               </div>
-              <div className="emitter-grid">
+              <div className="emitter-grid" style={{ paddingTop: 0, borderTop: 'none' }}>
                 <div>
-                  <span className="emitter-kv-label">ESTIMATED COORDINATES</span>
+                  <span className="emitter-kv-label">Estimated coordinates</span>
                   <span className="emitter-kv-val">
                     {formatCoord(emitter.estimated_lat, 'lat')}{' '}
                     {formatCoord(emitter.estimated_lon, 'lon')}
                   </span>
                 </div>
                 <div>
-                  <span className="emitter-kv-label">AFFECTED RADIUS</span>
+                  <span className="emitter-kv-label">Affected radius</span>
                   <span className="emitter-kv-val">
                     {formatDistance(emitter.affected_radius_m)}
                   </span>
                 </div>
                 <div>
-                  <span className="emitter-kv-label">FIRST DETECTED</span>
+                  <span className="emitter-kv-label">First detected</span>
                   <span className="emitter-kv-val">{formatUtcTime(emitter.first_detected)}</span>
                 </div>
                 <div>
-                  <span className="emitter-kv-label">ADS-B VISIBILITY</span>
+                  <span className="emitter-kv-label">Aircraft visibility</span>
                   <span
                     className="emitter-kv-val"
-                    style={{ color: emitter.aircraft_visible ? 'var(--nominal)' : '#ff6b84' }}
+                    style={{
+                      color: emitter.aircraft_visible ? 'var(--nominal)' : 'var(--accent-ink)',
+                    }}
                   >
-                    {emitter.aircraft_visible ? 'HIGH-ALT VISIBLE' : 'GROUND BLIND SPOT'}
+                    {emitter.aircraft_visible ? 'High-altitude visible' : 'Missed by ADS-B'}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Corroborating Sensor Nodes (clickable to jump to RF charts!) */}
             {emitter.node_ids && emitter.node_ids.length > 0 && (
               <div className="drawer-section">
                 <div className="drawer-section-title">
-                  <span>CORROBORATING SENSOR NODES</span>
-                  <span>CLICK FOR RF CHARTS</span>
+                  <span>Corroborating nodes</span>
+                  <span style={{ fontSize: 12, color: 'var(--fg-muted)' }}>Select for RF plot</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {emitter.node_ids.map((nid) => {
                     const matched = allNodes.find((n) => n.device_id === nid);
                     const dotColor = matched
-                      ? CLASSIFICATION_COLOR[matched.classification]
-                      : '#00e5ff';
+                      ? getClassificationColor(matched.classification, theme)
+                      : 'var(--fg-muted)';
                     return (
                       <button
                         key={nid}
@@ -866,10 +890,11 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
                       >
                         <span
                           style={{
-                            width: 7,
-                            height: 7,
+                            width: 8,
+                            height: 8,
                             borderRadius: '50%',
                             background: dotColor,
+                            flexShrink: 0,
                           }}
                         />
                         <span>{nid}</span>
@@ -880,11 +905,10 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
               </div>
             )}
 
-            {/* Emitter Reasons */}
             {emitter.reasons && emitter.reasons.length > 0 && (
               <div className="drawer-section">
                 <div className="drawer-section-title">
-                  <span>TRIANGULATION EVIDENCE</span>
+                  <span>Localization evidence</span>
                 </div>
                 <ul className="reason-list">
                   {emitter.reasons.map((r, i) => (
@@ -894,40 +918,41 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
               </div>
             )}
 
-            {/* Live ATAK CoT XML Preview */}
             <div className="drawer-section">
               <div className="drawer-section-title">
-                <span>ATAK CURSOR-ON-TARGET (CoT) XML</span>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <span>ATAK Cursor-on-Target XML</span>
+                <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
-                    className="tac-btn"
-                    style={{ height: 24, padding: '0 8px', fontSize: 10 }}
+                    className="btn btn-sm"
                     disabled={!cotXml}
                     onClick={handleCopyCot}
                   >
-                    {copiedCot ? <Check size={11} color="#10b981" /> : <Copy size={11} />}
+                    {copiedCot ? (
+                      <Check size={16} strokeWidth={1.5} />
+                    ) : (
+                      <Copy size={16} strokeWidth={1.5} />
+                    )}
                     <span>{copiedCot ? 'Copied' : 'Copy'}</span>
                   </button>
                   <button
                     type="button"
-                    className="tac-btn primary"
-                    style={{ height: 24, padding: '0 8px', fontSize: 10 }}
+                    className="btn btn-sm btn-primary"
                     disabled={!cotXml}
                     onClick={handleDownloadCot}
                   >
-                    <Download size={11} />
-                    <span>.cot</span>
+                    <Download size={16} strokeWidth={1.5} />
+                    <span>Download .cot</span>
                   </button>
                 </div>
               </div>
 
               {cotLoading ? (
-                <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)', padding: 8 }}>
-                  FETCHING MIL-STD-2525 CoT PAYLOAD...
+                <div className="mono" style={{ fontSize: 12, color: 'var(--fg-muted)' }}>
+                  Loading Cursor-on-Target payload...
                 </div>
               ) : cotError ? (
-                <div className="mono" style={{ fontSize: 11, color: '#ff6b84', padding: 8 }}>
+                <div className="mono" style={{ fontSize: 12, color: 'var(--accent-ink)' }}>
                   {cotError}
                 </div>
               ) : (
