@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 import { Compass, Orbit, RotateCcw, RotateCw } from 'lucide-react';
 import type {
   AircraftZone,
@@ -155,15 +158,21 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
       style: {
         version: 8,
         sources: {
-          'carto-dark': {
+          'esri-dark-base': {
             type: 'raster',
             tiles: [
-              'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-              'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-              'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+              'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
             ],
             tileSize: 256,
-            maxzoom: 19,
+            maxzoom: 16,
+          },
+          'esri-dark-labels': {
+            type: 'raster',
+            tiles: [
+              'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+            ],
+            tileSize: 256,
+            maxzoom: 16,
           },
           'esri-sat': {
             type: 'raster',
@@ -172,6 +181,10 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
             ],
             tileSize: 256,
             maxzoom: 18,
+          },
+          'openfreemap-buildings': {
+            type: 'vector',
+            url: 'https://tiles.openfreemap.org/planet',
           },
           'adsb-zones': { type: 'geojson', data: EMPTY_FC },
           'flight-trails': { type: 'geojson', data: EMPTY_FC },
@@ -188,11 +201,20 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
           {
             id: 'basemap-chart',
             type: 'raster',
-            source: 'carto-dark',
+            source: 'esri-dark-base',
             layout: { visibility: basemap === 'chart' ? 'visible' : 'none' },
             paint: {
-              'raster-brightness-max': 0.92,
-              'raster-contrast': 0.08,
+              'raster-brightness-max': 0.85,
+              'raster-contrast': 0.14,
+            },
+          },
+          {
+            id: 'basemap-chart-labels',
+            type: 'raster',
+            source: 'esri-dark-labels',
+            layout: { visibility: basemap === 'chart' ? 'visible' : 'none' },
+            paint: {
+              'raster-opacity': 0.82,
             },
           },
           {
@@ -203,6 +225,20 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
             paint: {
               'raster-saturation': -0.35,
               'raster-brightness-max': 0.82,
+            },
+          },
+          // Real 3D extruded city buildings (Berlin, Kaliningrad, Gdansk) via OpenFreeMap (zero API key)
+          {
+            id: 'city-3d-buildings',
+            type: 'fill-extrusion',
+            source: 'openfreemap-buildings',
+            'source-layer': 'building',
+            minzoom: 12,
+            paint: {
+              'fill-extrusion-color': '#1b232e',
+              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 14],
+              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+              'fill-extrusion-opacity': 0.78,
             },
           },
           // High-altitude ADS-B corridor polygons
@@ -373,6 +409,7 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
     const map = mapRef.current;
     if (!map || !mapReady) return;
     map.setLayoutProperty('basemap-chart', 'visibility', basemap === 'chart' ? 'visible' : 'none');
+    map.setLayoutProperty('basemap-chart-labels', 'visibility', basemap === 'chart' ? 'visible' : 'none');
     map.setLayoutProperty('basemap-sat', 'visibility', basemap === 'satellite' ? 'visible' : 'none');
   }, [basemap, mapReady]);
 
