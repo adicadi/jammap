@@ -16,8 +16,9 @@ async function handleJson<T>(res: Response): Promise<T> {
   return (await res.json()) as T;
 }
 
-export async function fetchState(): Promise<TacticalState> {
-  const res = await fetch('/api/state', { cache: 'no-store' });
+export async function fetchState(scenario?: ScenarioName): Promise<TacticalState> {
+  const qs = scenario ? `?scenario=${encodeURIComponent(scenario)}` : '';
+  const res = await fetch(`/api/state${qs}`, { cache: 'no-store' });
   return handleJson<TacticalState>(res);
 }
 

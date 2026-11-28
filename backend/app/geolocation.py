@@ -350,11 +350,22 @@ def geolocate_emitters(
 
             gdop = _compute_geometry_factor(cluster, est_lat, est_lon)
             cep_raw = (mean_dist * 0.42 * gdop) / math.sqrt(max(1, len(cluster)))
-            min_cep = 120.0 if eps_m <= 5_000.0 else 900.0
+            # Scale minimum CEP & affected footprint to actual physical cluster spread
+            # so two phones in the same venue produce a tight local circle instead of a multi-km dome
+            if max_dist < 500.0:
+                min_cep = round(max(35.0, max_dist * 0.65), 1)
+                min_affected = 110.0
+            elif eps_m <= 5_000.0 or max_dist <= 5_000.0:
+                min_cep = 120.0
+                min_affected = 350.0
+            else:
+                min_cep = 900.0
+                min_affected = 1800.0
+
             cep_radius_m = round(max(min_cep, min(cep_raw, max(max_dist * 0.65, min_cep))), 1)
 
             affected_radius_m = round(
-                max(max_dist * 1.18, cep_radius_m * 1.8, 350.0),
+                max(max_dist * 1.25, cep_radius_m * 1.7, min_affected),
                 1,
             )
 

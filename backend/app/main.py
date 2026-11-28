@@ -174,7 +174,11 @@ async def get_health() -> HealthResponse:
 
 
 @app.get("/api/state", response_model=TacticalState)
-async def get_state() -> TacticalState:
+async def get_state(
+    scenario: Optional[ScenarioName] = Query(default=None),
+) -> TacticalState:
+    if scenario is not None and store.scenario != scenario:
+        store.switch_scenario(scenario, reset_simulated=True)
     if IS_VERCEL:
         _maybe_lazy_tick()
     return store.get_state()

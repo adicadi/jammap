@@ -49,9 +49,25 @@ function resolveRoute(): AppRoute {
   return '/';
 }
 
+function getSavedScenario(): ScenarioName {
+  try {
+    const saved = sessionStorage.getItem('jammap_scenario');
+    if (saved === 'baltic_kaliningrad' || saved === 'black_sea' || saved === 'berlin_live') {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'baltic_kaliningrad';
+}
+
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(resolveRoute);
-  const [state, setState] = useState<TacticalState>(EMPTY_STATE);
+  const initialScenario = getSavedScenario();
+  const [state, setState] = useState<TacticalState>({
+    ...EMPTY_STATE,
+    scenario: initialScenario,
+  });
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('connecting');
   const [qrOpen, setQrOpen] = useState(false);
   const [guideTrigger, setGuideTrigger] = useState(0);
@@ -60,6 +76,7 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const toastCounterRef = useRef(1);
+  const desiredScenarioRef = useRef<ScenarioName>(initialScenario);
 
   const pushToast = useCallback((text: string, isError = false) => {
     const id = toastCounterRef.current++;
@@ -88,9 +105,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const refreshState = useCallback(async () => {
+  const refreshState = useCallback(async (scenarioOverride?: ScenarioName) => {
     try {
-      const next = await fetchState();
+      const targetScenario = scenarioOverride ?? desiredScenarioRef.current;
+      const next = await fetchState(targetScenario);
       setState(next);
     } catch {
       // preserve last known snapshot
@@ -183,13 +201,19 @@ export default function App() {
 
   const handleSelectScenario = useCallback(
     async (sc: ScenarioName) => {
+      desiredScenarioRef.current = sc;
+      try {
+        sessionStorage.setItem('jammap_scenario', sc);
+      } catch {
+        // ignore storage errors
+      }
       setSwitchingScenario(true);
       try {
         const updated = await switchScenario(sc);
         if (updated) {
           setState(updated);
         } else {
-          await refreshState();
+          await refreshState(sc);
         }
         pushToast(`Sector switched to ${SCENARIOS[sc].sectorTitle}`);
       } catch (err: unknown) {
