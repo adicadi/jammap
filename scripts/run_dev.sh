@@ -95,7 +95,14 @@ npm --prefix "${FRONTEND_DIR}" run dev -- --host 0.0.0.0 --port 5173 &
 FRONTEND_PID=$!
 
 # Start automatic zero-config HTTPS tunnel for phones on ANY Wi-Fi or 5G (bypasses venue AP isolation)
-if command -v ssh >/dev/null 2>&1; then
+# Prefer Cloudflare Quick Tunnel (stable, non-rotating, zero timeout), fallback to localhost.run
+if command -v cloudflared >/dev/null 2>&1; then
+    echo "[JAMMAP] Opening stable Cloudflare HTTPS tunnel (trycloudflare.com)..."
+    cloudflared tunnel --no-autoupdate --url http://localhost:8000 > "${TUNNEL_LOG}" 2>&1 &
+    TUNNEL_PID=$!
+    TUNNEL_REGEX='https://[a-zA-Z0-9.-]+\.trycloudflare\.com'
+elif command -v ssh >/dev/null 2>&1; then
+    echo "[JAMMAP] cloudflared not found; falling back to localhost.run SSH tunnel..."
     ssh -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null \
         -o ServerAliveInterval=30 \
@@ -104,12 +111,15 @@ if command -v ssh >/dev/null 2>&1; then
         -R 80:localhost:8000 \
         nokey@localhost.run > "${TUNNEL_LOG}" 2>&1 &
     TUNNEL_PID=$!
+    TUNNEL_REGEX='https://[a-zA-Z0-9.-]+\.lhr\.life'
+fi
 
+if [[ -n "${TUNNEL_PID}" ]]; then
     (
         LAST_URL=""
         while kill -0 "${TUNNEL_PID}" 2>/dev/null; do
             if [[ -f "${TUNNEL_LOG}" ]]; then
-                URL="$(grep -Eo 'https://[a-zA-Z0-9.-]+\.lhr\.life' "${TUNNEL_LOG}" 2>/dev/null | tail -n 1 || true)"
+                URL="$(grep -Eo "${TUNNEL_REGEX}" "${TUNNEL_LOG}" 2>/dev/null | tail -n 1 || true)"
                 if [[ -n "${URL}" && "${URL}" != "${LAST_URL}" ]]; then
                     LAST_URL="${URL}"
                     echo "${URL}" > "${PUBLIC_URL_FILE}"
@@ -123,7 +133,7 @@ if command -v ssh >/dev/null 2>&1; then
                     echo ""
                 fi
             fi
-            sleep 2
+            sleep 1
         done
     ) &
     WATCHER_PID=$!
