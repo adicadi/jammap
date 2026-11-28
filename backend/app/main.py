@@ -177,7 +177,10 @@ async def get_health() -> HealthResponse:
 async def get_state(
     scenario: Optional[ScenarioName] = Query(default=None),
 ) -> TacticalState:
-    if scenario is not None and store.scenario != scenario:
+    # On persistent servers, GET /api/state is strictly read-only so another device
+    # (e.g. a paired phone refreshing /sensor or a second tab) can never reset the active sector.
+    # On stateless serverless deployments (Vercel), an explicit ?scenario= hint aligns cold instances.
+    if IS_VERCEL and scenario is not None and store.scenario != scenario:
         store.switch_scenario(scenario, reset_simulated=True)
     if IS_VERCEL:
         _maybe_lazy_tick()

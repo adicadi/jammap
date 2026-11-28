@@ -294,3 +294,19 @@ def test_optional_frontend_spa_fallback_and_api_404():
             assert r_sensor.status_code == 200
             assert "<div id=\"root\">" in r_root.text
             assert "<div id=\"root\">" in r_sensor.text
+
+
+def test_get_state_does_not_reset_active_scenario_on_persistent_server():
+    """A secondary client calling GET /api/state?scenario=baltic_kaliningrad must not hijack berlin_live."""
+    with TestClient(app) as client:
+        sw = client.post("/api/scenario/berlin_live")
+        assert sw.status_code == 200
+        assert sw.json()["scenario"] == "berlin_live"
+
+        # Another device (e.g. phone or fresh tab) queries /api/state with default scenario param
+        s = client.get("/api/state?scenario=baltic_kaliningrad")
+        assert s.status_code == 200
+        assert s.json()["scenario"] == "berlin_live"
+
+        # Restore default for subsequent runs
+        client.post("/api/scenario/baltic_kaliningrad")

@@ -49,7 +49,7 @@ function resolveRoute(): AppRoute {
   return '/';
 }
 
-function getSavedScenario(): ScenarioName {
+function getSavedScenario(): ScenarioName | null {
   try {
     const saved = sessionStorage.getItem('jammap_scenario');
     if (saved === 'baltic_kaliningrad' || saved === 'black_sea' || saved === 'berlin_live') {
@@ -58,15 +58,15 @@ function getSavedScenario(): ScenarioName {
   } catch {
     // ignore storage errors
   }
-  return 'baltic_kaliningrad';
+  return null;
 }
 
 export default function App() {
   const [route, setRoute] = useState<AppRoute>(resolveRoute);
-  const initialScenario = getSavedScenario();
+  const initialSavedScenario = getSavedScenario();
   const [state, setState] = useState<TacticalState>({
     ...EMPTY_STATE,
-    scenario: initialScenario,
+    scenario: initialSavedScenario ?? 'baltic_kaliningrad',
   });
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('connecting');
   const [qrOpen, setQrOpen] = useState(false);
@@ -76,7 +76,21 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const toastCounterRef = useRef(1);
-  const desiredScenarioRef = useRef<ScenarioName>(initialScenario);
+  // Only non-null when this tab has explicitly chosen a sector (or synced from the live server)
+  const desiredScenarioRef = useRef<ScenarioName | null>(initialSavedScenario);
+  const switchingScenarioRef = useRef<boolean>(false);
+
+  const applyServerState = useCallback((next: TacticalState) => {
+    setState(next);
+    if (!switchingScenarioRef.current) {
+      desiredScenarioRef.current = next.scenario;
+      try {
+        sessionStorage.setItem('jammap_scenario', next.scenario);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
 
   const pushToast = useCallback((text: string, isError = false) => {
     const id = toastCounterRef.current++;
@@ -105,18 +119,27 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const refreshState = useCallback(async (scenarioOverride?: ScenarioName) => {
-    try {
-      const targetScenario = scenarioOverride ?? desiredScenarioRef.current;
-      const next = await fetchState(targetScenario);
-      setState(next);
-    } catch {
-      // preserve last known snapshot
-    }
-  }, []);
+  const refreshState = useCallback(
+    async (scenarioOverride?: ScenarioName) => {
+      try {
+        const targetScenario = scenarioOverride ?? desiredScenarioRef.current ?? undefined;
+        const next = await fetchState(targetScenario);
+        applyServerState(next);
+      } catch {
+        // preserve last known snapshot
+      }
+    },
+    [applyServerState],
+  );
 
-  // Initial fetch + live WebSocket feed with automatic polling fallback
+  // Initial fetch + live WebSocket feed with automatic polling fallback.
+  // Skip on /sensor (mobile field sensor only pushes telemetry and never reads tactical state).
   useEffect(() => {
+    if (route === '/sensor') {
+      setConnectionMode('live');
+      return;
+    }
+
     let closed = false;
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
@@ -160,7 +183,7 @@ export default function App() {
           const parsed = JSON.parse(ev.data as string);
           const next = extractTacticalState(parsed);
           if (next) {
-            setState(next);
+            applyServerState(next);
           } else {
             void refreshState();
           }
@@ -197,11 +220,12 @@ export default function App() {
         ws.close();
       }
     };
-  }, [refreshState]);
+  }, [applyServerState, refreshState, route]);
 
   const handleSelectScenario = useCallback(
     async (sc: ScenarioName) => {
       desiredScenarioRef.current = sc;
+      switchingScenarioRef.current = true;
       try {
         sessionStorage.setItem('jammap_scenario', sc);
       } catch {
@@ -222,6 +246,7 @@ export default function App() {
           true,
         );
       } finally {
+        switchingScenarioRef.current = false;
         setSwitchingScenario(false);
       }
     },
