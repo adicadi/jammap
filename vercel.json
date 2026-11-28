@@ -8,7 +8,7 @@
       "destination": "/api/index.py"
     },
     {
-      "source": "/((?!api/|assets/|manifest\\.json).*)",
+      "source": "/((?!api/|assets/|manifest\\.json|favicon\\.svg).*)",
       "destination": "/index.html"
     }
   ]
