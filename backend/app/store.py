@@ -249,6 +249,10 @@ class TacticalStore:
             self._entries = preserved
             self._emitters = []
             self._recent_alerts.clear()
+            self._lora_relays = deque(
+                [r for r in self._lora_relays if r.device_id in preserved],
+                maxlen=12,
+            )
             self._store_forward_packets = sum(
                 1 for e in preserved.values() if e.state.delivery_mode == "store_forward"
             )
@@ -330,15 +334,32 @@ class TacticalStore:
             else:
                 gw = [round(record.lat + 0.032, 5), round(record.lon + 0.048, 5)]
 
-        # Construct realistic intermediate mesh relay hop(s) between source and gateway
-        hops = max(1, min(7, hop_count))
+        # Route hop #1 through other nearby real paired phones first (true peer-to-peer mesh!)
+        other_real = [
+            n
+            for n in self._effective_nodes
+            if n.is_real_hardware and n.device_id != record.device_id
+        ]
+        other_real.sort(
+            key=lambda n: ((n.lat - record.lat) ** 2 + (n.lon - record.lon) ** 2) ** 0.5
+        )
+        peer_hops: List[List[float]] = []
+        for peer in other_real[:2]:
+            dist_deg = ((peer.lat - record.lat) ** 2 + (peer.lon - record.lon) ** 2) ** 0.5
+            # Connect peer phones within ~25 km (~0.25 deg) LoRa line-of-sight
+            if 0.00005 < dist_deg <= 0.25:
+                peer_hops.append([round(peer.lat, 5), round(peer.lon, 5)])
+
+        hops = max(len(peer_hops) + 1, max(1, min(7, hop_count)))
         path: List[List[float]] = [src]
-        if hops >= 2:
+        if peer_hops:
+            path.extend(peer_hops)
+            hops = len(peer_hops) + 1
+        elif hops >= 2:
             dlat = gw[0] - src[0]
             dlon = gw[1] - src[1]
             for h in range(1, hops):
                 frac = h / hops
-                # Gentle perpendicular offset so multi-hop mesh routing reads clearly on the map
                 perp = 0.14 * (1 if h % 2 == 1 else -1)
                 mid_lat = src[0] + dlat * frac - dlon * perp
                 mid_lon = src[1] + dlon * frac + dlat * perp

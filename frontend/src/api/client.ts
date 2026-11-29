@@ -81,6 +81,7 @@ export async function relayViaLoraMesh(payload: {
   satellites_used?: number;
   hop_count?: number;
   gateway_id?: string;
+  is_simulated?: boolean;
 }): Promise<LoraIngestResponse> {
   const res = await fetch('/api/lora/ingest', {
     method: 'POST',

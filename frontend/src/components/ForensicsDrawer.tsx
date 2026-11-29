@@ -661,7 +661,12 @@ export const ForensicsDrawer: React.FC<ForensicsDrawerProps> = ({
               }}
             >
               <span style={{ color: 'var(--fg-muted)' }}>Delivery channel</span>
-              {node.delivery_mode === 'store_forward' ? (
+              {node.delivery_mode === 'lora_mesh' ? (
+                <span className="tag" style={{ color: '#2dd4bf', borderColor: 'rgba(45, 212, 191, 0.45)' }}>
+                  <Radio size={15} strokeWidth={1.5} />
+                  <span>LoRa 868 MHz mesh</span>
+                </span>
+              ) : node.delivery_mode === 'store_forward' ? (
                 <span className="tag tag-spoofing">
                   <WifiOff size={16} strokeWidth={1.5} />
                   <span>Store-and-forward burst</span>

@@ -209,6 +209,7 @@ class LoraIngestRequest(BaseModel):
     constellation_divergence_m: Optional[float] = 0.0
     satellites_used: int = Field(default=6, ge=0, le=255)
     hop_count: int = Field(default=2, ge=1, le=7)
+    is_simulated: bool = Field(default=False)
     # Optional TTN / ChirpStack webhook wrapper support
     uplink_message: Optional[Dict[str, Any]] = None
 

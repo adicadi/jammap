@@ -268,7 +268,11 @@ async def post_lora_ingest(payload: LoraIngestRequest) -> LoraIngestResponse:
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid EU868 LoRa frame: {exc}") from exc
 
-    record = store.ingest_telemetry(decoded.telemetry, is_real_hardware=True, recompute=True)
+    record = store.ingest_telemetry(
+        decoded.telemetry,
+        is_real_hardware=not payload.is_simulated,
+        recompute=True,
+    )
     relay = store.record_lora_relay(
         record=record,
         gateway_id=payload.gateway_id,

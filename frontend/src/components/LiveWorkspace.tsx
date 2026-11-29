@@ -180,6 +180,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
         satellites_used: 2,
         hop_count: 2,
         gateway_id: 'GW-EU868-01',
+        is_simulated: true,
       });
       setAdsbOnly(false);
       setSelected({ kind: 'node', id: res.record.device_id });
