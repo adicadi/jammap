@@ -1,6 +1,7 @@
 import type {
   GnssLoggerUploadResponse,
   InjectThreatRequest,
+  LoraIngestResponse,
   ScenarioName,
   SyncBatchResponse,
   TacticalState,
@@ -64,6 +65,29 @@ export async function postTelemetry(payload: TelemetryIn): Promise<TelemetryReco
     body: JSON.stringify(payload),
   });
   return handleJson<TelemetryRecord>(res);
+}
+
+export async function relayViaLoraMesh(payload: {
+  device_id?: string;
+  device_type?: string;
+  lat: number;
+  lon: number;
+  mean_cn0_dbhz: number;
+  agc_delta_db?: number | null;
+  clock_bias_jump_ns?: number;
+  gnss_speed_mps?: number;
+  imu_speed_mps?: number;
+  constellation_divergence_m?: number;
+  satellites_used?: number;
+  hop_count?: number;
+  gateway_id?: string;
+}): Promise<LoraIngestResponse> {
+  const res = await fetch('/api/lora/ingest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return handleJson<LoraIngestResponse>(res);
 }
 
 export async function syncBatch(

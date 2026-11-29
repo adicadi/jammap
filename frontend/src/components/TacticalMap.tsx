@@ -6,6 +6,7 @@ import type {
   AircraftZone,
   Emitter,
   LiveAircraft,
+  LoraRelayLink,
   MapLayerVisibility,
   ScenarioName,
   SelectedEntity,
@@ -45,6 +46,7 @@ interface TacticalMapProps {
   emitters: Emitter[];
   aircraftLayer: AircraftZone[];
   liveAircraft?: LiveAircraft[];
+  loraRelays?: LoraRelayLink[];
   adsbSource?: string;
   liveAircraftTotal?: number;
   liveAircraftDegraded?: number;
@@ -95,6 +97,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   emitters,
   aircraftLayer,
   liveAircraft = [],
+  loraRelays = [],
   adsbSource = 'fallback',
   liveAircraftTotal = 0,
   liveAircraftDegraded = 0,
@@ -116,6 +119,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const chartTileRef = useRef<L.TileLayer | null>(null);
   const satTileRef = useRef<L.TileLayer | null>(null);
   const aircraftGroupRef = useRef<L.LayerGroup | null>(null);
+  const loraGroupRef = useRef<L.LayerGroup | null>(null);
   const vectorGroupRef = useRef<L.LayerGroup | null>(null);
   const emitterGroupRef = useRef<L.LayerGroup | null>(null);
   const nodeGroupRef = useRef<L.LayerGroup | null>(null);
@@ -217,6 +221,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     satTileRef.current = satTiles;
 
     aircraftGroupRef.current = L.layerGroup().addTo(map);
+    loraGroupRef.current = L.layerGroup().addTo(map);
     vectorGroupRef.current = L.layerGroup().addTo(map);
     emitterGroupRef.current = L.layerGroup().addTo(map);
     nodeGroupRef.current = L.layerGroup().addTo(map);
@@ -255,6 +260,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       chartTileRef.current = null;
       satTileRef.current = null;
       aircraftGroupRef.current = null;
+      loraGroupRef.current = null;
       vectorGroupRef.current = null;
       emitterGroupRef.current = null;
       nodeGroupRef.current = null;
@@ -451,6 +457,47 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     }
   }, [aircraftLayer, liveAircraft, adsbSource, layers.aircraft, adsbOnly, view3d]);
 
+  // Render EU868 LoRa Mesh Multi-Hop Relay Paths
+  useEffect(() => {
+    const group = loraGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (adsbOnly || loraRelays.length === 0) return;
+
+    const palette = DATA_PALETTE;
+    loraRelays.forEach((relay) => {
+      if (!relay.path || relay.path.length < 2) return;
+      const line = L.polyline(relay.path, {
+        color: '#2dd4bf',
+        weight: 2.0,
+        opacity: 0.88,
+        dashArray: '6 4',
+      });
+      line.bindTooltip(
+        `<div style="font-weight:500;color:#2dd4bf;">LoRa EU868 Mesh · ${relay.frequency_mhz} MHz SF${relay.spreading_factor}</div>` +
+          `<div class="mono" style="font-size:11px;margin-top:2px;">${relay.device_id} → ${relay.gateway_id} (${relay.hop_count} hops · ${relay.payload_bytes} B)</div>` +
+          `<div class="mono" style="font-size:10px;color:${palette.fgSecondary};margin-top:2px;">RSSI ${relay.rssi_dbm} dBm · SNR ${relay.snr_db} dB · CRC16 OK</div>` +
+          `<div class="mono" style="font-size:10px;color:${palette.fgMuted};margin-top:2px;">HEX ${relay.payload_hex.slice(0, 24)}…</div>`,
+        { sticky: true, className: 'chart-tooltip', direction: 'top' },
+      );
+      line.addTo(group);
+
+      // Intermediate relay hop markers + gateway marker
+      relay.path.slice(1).forEach((pt, idx) => {
+        const isGateway = idx === relay.path.length - 2;
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
+          html: isGateway
+            ? `<div style="position:relative;"><div style="width:12px;height:12px;background:#090b0e;border:2px solid #2dd4bf;transform:rotate(45deg);"></div><div style="position:absolute;left:16px;top:-4px;white-space:nowrap;font-family:var(--font-mono);font-size:10px;color:#2dd4bf;background:rgba(9,11,14,0.9);border:1px solid rgba(45,212,191,0.45);padding:1px 5px;border-radius:4px;">${relay.gateway_id} · ${relay.payload_bytes}B</div></div>`
+            : `<div style="width:9px;height:9px;background:#090b0e;border:1.5px solid #2dd4bf;border-radius:50%;"></div>`,
+        });
+        L.marker(pt, { icon, interactive: false, zIndexOffset: 460 }).addTo(group);
+      });
+    });
+  }, [loraRelays, adsbOnly]);
+
   // Render Triangulation Bearing Vectors for selected emitter
   useEffect(() => {
     const group = vectorGroupRef.current;
@@ -619,7 +666,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         `<span class="mono" style="font-size:11px;">${node.device_id}</span>` +
         `<span class="mono" style="font-size:10px;color:${isHw ? palette.nominal : palette.fgMuted};">${isHw ? 'Real hardware' : 'Simulated'}</span>` +
         `</div>` +
-        `<div style="color:${palette.fgMuted};font-size:11px;margin-top:2px;">${formatDeviceType(node.device_type)} · ${node.delivery_mode === 'store_forward' ? 'Store-and-forward' : 'Live'}</div>` +
+        `<div style="color:${palette.fgMuted};font-size:11px;margin-top:2px;">${formatDeviceType(node.device_type)} · ${node.delivery_mode === 'lora_mesh' ? 'LoRa 868 MHz mesh' : node.delivery_mode === 'store_forward' ? 'Store-and-forward' : 'Live'}</div>` +
         `<div class="mono" style="font-size:11px;margin-top:4px;">C/N0 ${node.mean_cn0_dbhz.toFixed(1)} dB-Hz · AGC ${agcLabel} · ${node.satellites_used} sats · ${formatPercent(node.confidence)}</div>`;
 
       if (isHw) {
@@ -744,6 +791,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             emitters={emitters}
             aircraftLayer={aircraftLayer}
             liveAircraft={liveAircraft}
+            loraRelays={loraRelays}
             adsbSource={adsbSource}
             selected={selected}
             injectMode={injectMode}
@@ -1079,6 +1127,19 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           <AircraftIcon size={14} color={palette.adsbStroke} headingDeg={45} />
           <span>Commercial ADS-B</span>
         </span>
+        {loraRelays.length > 0 && (
+          <span className="legend-item">
+            <span
+              style={{
+                width: 14,
+                height: 0,
+                borderTop: '2px dashed #2dd4bf',
+                display: 'inline-block',
+              }}
+            />
+            <span>LoRa 868 MHz</span>
+          </span>
+        )}
       </div>
 
       {/* Bottom-Right Instrument Keyboard Shortcuts */}

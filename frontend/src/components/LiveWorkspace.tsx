@@ -20,7 +20,7 @@ import type {
   TacticalState,
   ThreatType,
 } from '../types';
-import { getAllCotUrl } from '../api/client';
+import { getAllCotUrl, relayViaLoraMesh } from '../api/client';
 import { SCENARIO_LIST, SCENARIOS } from '../utils/tactical';
 import { KpiStrip } from './KpiStrip';
 import { TacticalMap, type FlyToRequest } from './TacticalMap';
@@ -163,6 +163,29 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
     setInjectMode(null);
     const { lat, lon, zoom } = mapCenterRef.current;
     void onInjectThreat(threatType, lat, lon, zoom);
+  };
+
+  const handleTestLoraRelay = async () => {
+    setInjectMenuOpen(false);
+    const { lat, lon } = mapCenterRef.current;
+    try {
+      const res = await relayViaLoraMesh({
+        device_id: `lora-${state.scenario.slice(0, 4)}-01`,
+        device_type: 'lora_mesh_node',
+        lat: Number(lat.toFixed(5)),
+        lon: Number(lon.toFixed(5)),
+        mean_cn0_dbhz: 16.1,
+        agc_delta_db: -8.9,
+        clock_bias_jump_ns: 14,
+        satellites_used: 2,
+        hop_count: 2,
+        gateway_id: 'GW-EU868-01',
+      });
+      setAdsbOnly(false);
+      setSelected({ kind: 'node', id: res.record.device_id });
+    } catch {
+      // handled silently if offline
+    }
   };
 
   const handleMapInjectClick = useCallback(
@@ -377,6 +400,20 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
                 </button>
 
                 <div className="dropdown-divider" />
+                <div className="dropdown-section-label">Comms-denied fallback</div>
+                <button
+                  type="button"
+                  className="dropdown-item"
+                  onClick={() => void handleTestLoraRelay()}
+                >
+                  <span className="dropdown-item-left">
+                    <Radio size={16} strokeWidth={1.5} style={{ color: '#2dd4bf' }} />
+                    <span>Relay 24 B LoRa 868 MHz hop</span>
+                  </span>
+                  <span className="tag" style={{ color: '#2dd4bf' }}>EU868</span>
+                </button>
+
+                <div className="dropdown-divider" />
                 <button
                   type="button"
                   className="dropdown-item"
@@ -495,6 +532,7 @@ export const LiveWorkspace: React.FC<LiveWorkspaceProps> = ({
             emitters={state.emitters}
             aircraftLayer={state.aircraft_layer}
             liveAircraft={state.live_aircraft ?? []}
+            loraRelays={state.lora_relays ?? []}
             adsbSource={state.adsb_source ?? 'fallback'}
             liveAircraftTotal={state.stats.live_aircraft_total ?? 0}
             liveAircraftDegraded={state.stats.live_aircraft_degraded ?? 0}

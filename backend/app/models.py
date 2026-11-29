@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 
 Classification = Literal["normal", "multipath", "jamming", "spoofing"]
 ThreatType = Literal["jamming", "spoofing"]
-DeliveryMode = Literal["live", "store_forward"]
+DeliveryMode = Literal["live", "store_forward", "lora_mesh"]
 ScenarioName = Literal["baltic_kaliningrad", "black_sea", "berlin_live"]
 
 
@@ -170,6 +170,56 @@ class AlertItem(BaseModel):
     summary: str
 
 
+class LoraRelayLink(BaseModel):
+    id: str
+    timestamp: str
+    device_id: str
+    gateway_id: str
+    frequency_mhz: float = 868.1
+    spreading_factor: int = 12
+    payload_bytes: int = 24
+    payload_hex: str
+    rssi_dbm: float = -114.0
+    snr_db: float = -8.5
+    hop_count: int = 2
+    classification: Classification
+    path: List[List[float]] = Field(default_factory=list)
+
+
+class LoraIngestRequest(BaseModel):
+    """Accepts either a real 24-byte LoRa binary frame (hex/base64) or structured fields to pack & relay."""
+
+    payload_hex: Optional[str] = None
+    payload_b64: Optional[str] = None
+    gateway_id: str = Field(default="GW-EU868-01", min_length=1, max_length=64)
+    gateway_lat: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    gateway_lon: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
+    rssi_dbm: float = Field(default=-114.0)
+    snr_db: float = Field(default=-8.5)
+    # Optional fields when encoding on the fly from /sensor or /live test trigger
+    device_id: Optional[str] = None
+    device_type: str = Field(default="lora_mesh_node")
+    lat: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    lon: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
+    mean_cn0_dbhz: Optional[float] = Field(default=None, ge=0.0, le=70.0)
+    agc_delta_db: Optional[float] = None
+    clock_bias_jump_ns: Optional[float] = 0.0
+    gnss_speed_mps: Optional[float] = 0.0
+    imu_speed_mps: Optional[float] = 0.0
+    constellation_divergence_m: Optional[float] = 0.0
+    satellites_used: int = Field(default=6, ge=0, le=255)
+    hop_count: int = Field(default=2, ge=1, le=7)
+    # Optional TTN / ChirpStack webhook wrapper support
+    uplink_message: Optional[Dict[str, Any]] = None
+
+
+class LoraIngestResponse(BaseModel):
+    payload_bytes: int
+    payload_hex: str
+    relay: LoraRelayLink
+    record: TelemetryRecord
+
+
 class TacticalStats(BaseModel):
     total_nodes: int
     jammed_nodes: int
@@ -177,6 +227,7 @@ class TacticalStats(BaseModel):
     multipath_filtered: int
     active_emitters: int
     store_forward_packets: int
+    lora_mesh_packets: int = 0
     aircraft_blindspot_pct: int
     live_aircraft_total: int = 0
     live_aircraft_degraded: int = 0
@@ -189,6 +240,7 @@ class TacticalState(BaseModel):
     emitters: List[EmitterEstimate]
     aircraft_layer: List[AircraftZone]
     live_aircraft: List[LiveAircraft] = Field(default_factory=list)
+    lora_relays: List[LoraRelayLink] = Field(default_factory=list)
     adsb_source: str = "fallback"
     adsb_updated_at: Optional[str] = None
     recent_alerts: List[AlertItem]

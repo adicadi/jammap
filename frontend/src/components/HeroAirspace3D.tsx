@@ -73,6 +73,7 @@ export const HeroAirspace3D: React.FC<HeroAirspace3DProps> = ({ state, onOpenLiv
             emitters={state.emitters}
             aircraftLayer={state.aircraft_layer}
             liveAircraft={state.live_aircraft ?? []}
+            loraRelays={state.lora_relays ?? []}
             adsbSource={state.adsb_source ?? 'fallback'}
             selected={null}
             injectMode={null}

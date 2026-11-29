@@ -12,8 +12,8 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { DeviceType, TelemetryIn, TelemetryRecord } from '../types';
-import { postTelemetry, syncBatch, uploadGnssLogger } from '../api/client';
+import type { DeviceType, LoraIngestResponse, TelemetryIn, TelemetryRecord } from '../types';
+import { postTelemetry, relayViaLoraMesh, syncBatch, uploadGnssLogger } from '../api/client';
 import {
   CLASSIFICATION_LABEL,
   formatCoord,
@@ -107,6 +107,8 @@ export const SensorPwa: React.FC = () => {
 
   const [queue, setQueue] = useState<TelemetryIn[]>(loadQueue);
   const [syncing, setSyncing] = useState<boolean>(false);
+  const [relayingLora, setRelayingLora] = useState<boolean>(false);
+  const [lastLora, setLastLora] = useState<LoraIngestResponse | null>(null);
   const [uploadingCsv, setUploadingCsv] = useState<boolean>(false);
   const [lastRecord, setLastRecord] = useState<TelemetryRecord | null>(null);
   const [statusBanner, setStatusBanner] = useState<{
@@ -503,6 +505,53 @@ export const SensorPwa: React.FC = () => {
     }
   };
 
+  const handleLoraMeshRelay = async () => {
+    if (relayingLora) return;
+    if (!coords) {
+      setStatusBanner({
+        tone: 'err',
+        text: 'Waiting for real GPS lock before encoding EU868 LoRa frame.',
+      });
+      return;
+    }
+    setRelayingLora(true);
+    try {
+      const sample = buildPayload(activePresetRef.current, coords);
+      const agcDelta =
+        sample.agc_db != null && sample.agc_baseline_db != null
+          ? Number((sample.agc_db - sample.agc_baseline_db).toFixed(1))
+          : null;
+      const res = await relayViaLoraMesh({
+        device_id: sample.device_id,
+        device_type: 'lora_mesh_node',
+        lat: sample.lat,
+        lon: sample.lon,
+        mean_cn0_dbhz: sample.mean_cn0_dbhz,
+        agc_delta_db: agcDelta,
+        clock_bias_jump_ns: sample.clock_bias_jump_ns ?? 0,
+        gnss_speed_mps: sample.gnss_speed_mps ?? 0,
+        imu_speed_mps: sample.imu_speed_mps ?? 0,
+        constellation_divergence_m: sample.constellation_divergence_m ?? 0,
+        satellites_used: sample.satellites_used,
+        hop_count: 2,
+        gateway_id: 'GW-EU868-01',
+      });
+      setLastLora(res);
+      setLastRecord(res.record);
+      setStatusBanner({
+        tone: 'ok',
+        text: `Relayed ${res.payload_bytes}-byte EU868 LoRa frame via ${res.relay.hop_count} hops to ${res.relay.gateway_id} (${CLASSIFICATION_LABEL[res.record.classification]}).`,
+      });
+    } catch (err: unknown) {
+      setStatusBanner({
+        tone: 'err',
+        text: `LoRa gateway relay failed: ${err instanceof Error ? err.message : 'Server unreachable'}`,
+      });
+    } finally {
+      setRelayingLora(false);
+    }
+  };
+
   const handleUploadCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -780,6 +829,59 @@ export const SensorPwa: React.FC = () => {
               <Send size={16} strokeWidth={1.5} />
               <span>{syncing ? 'Syncing...' : `Burst sync (${queue.length})`}</span>
             </button>
+          </div>
+
+          <div
+            style={{
+              marginTop: 14,
+              paddingTop: 14,
+              borderTop: '1px solid var(--line)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--fg)' }}>
+                  EU868 LoRa mesh backhaul (24 B)
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--fg-muted)', marginTop: 2 }}>
+                  BLE-paired Meshtastic / LoRa node relays 24-byte frames hop-by-hop when cellular is jammed.
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn"
+                disabled={relayingLora || !coords}
+                onClick={handleLoraMeshRelay}
+                style={{ flexShrink: 0 }}
+              >
+                <Radio size={15} strokeWidth={1.5} />
+                <span>{relayingLora ? 'Relaying...' : 'Relay via LoRa'}</span>
+              </button>
+            </div>
+
+            {lastLora && (
+              <div
+                className="mono"
+                style={{
+                  fontSize: 11,
+                  color: 'var(--fg-secondary)',
+                  background: 'var(--chrome)',
+                  border: '1px solid var(--line)',
+                  borderRadius: 8,
+                  padding: '8px 10px',
+                  lineHeight: 1.5,
+                  wordBreak: 'break-all',
+                }}
+              >
+                <div style={{ color: '#2dd4bf', marginBottom: 2 }}>
+                  EU868 {lastLora.relay.frequency_mhz} MHz · SF{lastLora.relay.spreading_factor} · {lastLora.payload_bytes} B / 51 B · {lastLora.relay.hop_count} hops → {lastLora.relay.gateway_id}
+                </div>
+                <div>HEX: {lastLora.payload_hex}</div>
+              </div>
+            )}
           </div>
         </section>
 

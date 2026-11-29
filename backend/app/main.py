@@ -27,9 +27,12 @@ from fastapi.staticfiles import StaticFiles
 
 from .cot import emitter_to_cot_xml, emitters_to_cot_xml, emitters_to_geojson
 from .gnss_logger import parse_gnsslogger_csv
+from .lora_mesh import decode_hex_or_b64, decode_lora_frame, encode_lora_frame
 from .models import (
     HealthResponse,
     InjectEventRequest,
+    LoraIngestRequest,
+    LoraIngestResponse,
     ScenarioName,
     ScenarioSwitchResponse,
     SyncBatchRequest,
@@ -220,6 +223,70 @@ async def post_telemetry(payload: TelemetryIn) -> TelemetryRecord:
     record = store.ingest_telemetry(payload, is_real_hardware=True, recompute=True)
     await _broadcast_current_state()
     return record
+
+
+@app.post("/api/lora/ingest", response_model=LoraIngestResponse)
+async def post_lora_ingest(payload: LoraIngestRequest) -> LoraIngestResponse:
+    """Ingest a 24-byte EU868 LoRa mesh frame (Meshtastic / TTN / ChirpStack gateway or live test relay)."""
+    raw_hex = payload.payload_hex
+    raw_b64 = payload.payload_b64
+    if not raw_hex and not raw_b64 and payload.uplink_message:
+        frm = payload.uplink_message.get("frm_payload")
+        if isinstance(frm, str) and frm.strip():
+            raw_b64 = frm.strip()
+
+    try:
+        if raw_hex or raw_b64:
+            raw_bytes = decode_hex_or_b64(raw_hex, raw_b64)
+        else:
+            if payload.lat is None or payload.lon is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Provide either a 24-byte payload_hex/payload_b64 or lat/lon telemetry fields.",
+                )
+            raw_bytes = encode_lora_frame(
+                device_id=payload.device_id or "lora-field-01",
+                lat=payload.lat,
+                lon=payload.lon,
+                mean_cn0_dbhz=payload.mean_cn0_dbhz if payload.mean_cn0_dbhz is not None else 16.4,
+                agc_delta_db=payload.agc_delta_db,
+                clock_bias_jump_ns=payload.clock_bias_jump_ns,
+                gnss_speed_mps=payload.gnss_speed_mps,
+                imu_speed_mps=payload.imu_speed_mps,
+                constellation_divergence_m=payload.constellation_divergence_m,
+                satellites_used=payload.satellites_used,
+                hop_count=payload.hop_count,
+            )
+
+        decoded = decode_lora_frame(
+            raw_bytes,
+            device_id_override=payload.device_id,
+            device_type=payload.device_type,
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid EU868 LoRa frame: {exc}") from exc
+
+    record = store.ingest_telemetry(decoded.telemetry, is_real_hardware=True, recompute=True)
+    relay = store.record_lora_relay(
+        record=record,
+        gateway_id=payload.gateway_id,
+        payload_hex=decoded.payload_hex,
+        payload_bytes=decoded.payload_bytes,
+        hop_count=decoded.hop_count,
+        rssi_dbm=payload.rssi_dbm,
+        snr_db=payload.snr_db,
+        gateway_lat=payload.gateway_lat,
+        gateway_lon=payload.gateway_lon,
+    )
+    await _broadcast_current_state()
+    return LoraIngestResponse(
+        payload_bytes=decoded.payload_bytes,
+        payload_hex=decoded.payload_hex,
+        relay=relay,
+        record=record,
+    )
 
 
 @app.post("/api/sync-batch", response_model=SyncBatchResponse)

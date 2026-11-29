@@ -25,6 +25,7 @@ from .geolocation import geolocate_emitters, is_covered_by_aircraft_layer
 from .models import (
     AlertItem,
     EmitterEstimate,
+    LoraRelayLink,
     NodeHistoryPoint,
     NodeState,
     ScenarioName,
@@ -64,6 +65,8 @@ class TacticalStore:
         self._emitters: List[EmitterEstimate] = []
         self._recent_alerts: Deque[AlertItem] = deque(maxlen=MAX_RECENT_ALERTS)
         self._store_forward_packets: int = 0
+        self._lora_mesh_packets: int = 0
+        self._lora_relays: Deque[LoraRelayLink] = deque(maxlen=12)
 
         # Seed initial snapshot immediately so the dashboard is never empty on boot
         self.tick_simulation(dt_sec=1.5)
@@ -118,6 +121,8 @@ class TacticalStore:
 
         if telemetry.delivery_mode == "store_forward":
             self._store_forward_packets += 1
+        elif telemetry.delivery_mode == "lora_mesh":
+            self._lora_mesh_packets += 1
 
         history_point = NodeHistoryPoint(
             timestamp=timestamp_str,
@@ -289,6 +294,80 @@ class TacticalStore:
             previous_emitters=self._emitters,
         )
 
+    def record_lora_relay(
+        self,
+        *,
+        record: TelemetryRecord,
+        gateway_id: str,
+        payload_hex: str,
+        payload_bytes: int,
+        hop_count: int,
+        rssi_dbm: float,
+        snr_db: float,
+        gateway_lat: Optional[float] = None,
+        gateway_lon: Optional[float] = None,
+    ) -> LoraRelayLink:
+        """Build and record a multi-hop EU868 LoRa mesh relay path to an internet gateway."""
+        src = [round(record.lat, 5), round(record.lon, 5)]
+
+        # Pick gateway coordinates (explicit, or a healthy node / nearby backhaul gateway outside the jammed core)
+        if gateway_lat is not None and gateway_lon is not None:
+            gw = [round(gateway_lat, 5), round(gateway_lon, 5)]
+        else:
+            healthy = [
+                n
+                for n in self._effective_nodes
+                if n.device_id != record.device_id and n.classification == "normal"
+            ]
+            if healthy:
+                # Choose a healthy gateway roughly 4–65 km away when available
+                healthy.sort(
+                    key=lambda n: abs(
+                        ((n.lat - record.lat) ** 2 + (n.lon - record.lon) ** 2) ** 0.5 - 0.14
+                    )
+                )
+                gw = [round(healthy[0].lat, 5), round(healthy[0].lon, 5)]
+            else:
+                gw = [round(record.lat + 0.032, 5), round(record.lon + 0.048, 5)]
+
+        # Construct realistic intermediate mesh relay hop(s) between source and gateway
+        hops = max(1, min(7, hop_count))
+        path: List[List[float]] = [src]
+        if hops >= 2:
+            dlat = gw[0] - src[0]
+            dlon = gw[1] - src[1]
+            for h in range(1, hops):
+                frac = h / hops
+                # Gentle perpendicular offset so multi-hop mesh routing reads clearly on the map
+                perp = 0.14 * (1 if h % 2 == 1 else -1)
+                mid_lat = src[0] + dlat * frac - dlon * perp
+                mid_lon = src[1] + dlon * frac + dlat * perp
+                path.append([round(mid_lat, 5), round(mid_lon, 5)])
+        path.append(gw)
+
+        link = LoraRelayLink(
+            id=f"LORA-{str(uuid.uuid4())[:6].upper()}",
+            timestamp=record.timestamp,
+            device_id=record.device_id,
+            gateway_id=gateway_id,
+            frequency_mhz=868.1,
+            spreading_factor=12,
+            payload_bytes=payload_bytes,
+            payload_hex=payload_hex,
+            rssi_dbm=rssi_dbm,
+            snr_db=snr_db,
+            hop_count=hops,
+            classification=record.classification,
+            path=path,
+        )
+        # Keep at most one active relay visual per device so repeated tests update cleanly
+        self._lora_relays = deque(
+            [r for r in self._lora_relays if r.device_id != record.device_id],
+            maxlen=12,
+        )
+        self._lora_relays.appendleft(link)
+        return link
+
     def get_emitter(self, emitter_id: str) -> Optional[EmitterEstimate]:
         for em in self._emitters:
             if em.id == emitter_id:
@@ -348,6 +427,7 @@ class TacticalStore:
             multipath_filtered=multipath_filtered,
             active_emitters=len(emitters),
             store_forward_packets=self._store_forward_packets,
+            lora_mesh_packets=self._lora_mesh_packets,
             aircraft_blindspot_pct=aircraft_blindspot_pct,
             live_aircraft_total=live_aircraft_total,
             live_aircraft_degraded=live_aircraft_degraded,
@@ -360,6 +440,7 @@ class TacticalStore:
             emitters=emitters,
             aircraft_layer=aircraft,
             live_aircraft=live_aircraft,
+            lora_relays=list(self._lora_relays),
             adsb_source=adsb_source,
             adsb_updated_at=adsb_updated_at,
             recent_alerts=list(self._recent_alerts),

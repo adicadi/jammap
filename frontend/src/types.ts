@@ -4,7 +4,7 @@ export type ThreatType = 'jamming' | 'spoofing';
 
 export type ScenarioName = 'baltic_kaliningrad' | 'black_sea' | 'berlin_live';
 
-export type DeliveryMode = 'live' | 'store_forward';
+export type DeliveryMode = 'live' | 'store_forward' | 'lora_mesh';
 
 export type DeviceType =
   | 'android_raw'
@@ -112,6 +112,29 @@ export interface AlertItem {
   summary: string;
 }
 
+export interface LoraRelayLink {
+  id: string;
+  timestamp: string;
+  device_id: string;
+  gateway_id: string;
+  frequency_mhz: number;
+  spreading_factor: number;
+  payload_bytes: number;
+  payload_hex: string;
+  rssi_dbm: number;
+  snr_db: number;
+  hop_count: number;
+  classification: Classification;
+  path: [number, number][];
+}
+
+export interface LoraIngestResponse {
+  payload_bytes: number;
+  payload_hex: string;
+  relay: LoraRelayLink;
+  record: TelemetryRecord;
+}
+
 export interface TacticalStats {
   total_nodes: number;
   jammed_nodes: number;
@@ -119,6 +142,7 @@ export interface TacticalStats {
   multipath_filtered: number;
   active_emitters: number;
   store_forward_packets: number;
+  lora_mesh_packets?: number;
   aircraft_blindspot_pct: number;
   live_aircraft_total?: number;
   live_aircraft_degraded?: number;
@@ -131,6 +155,7 @@ export interface TacticalState {
   emitters: Emitter[];
   aircraft_layer: AircraftZone[];
   live_aircraft?: LiveAircraft[];
+  lora_relays?: LoraRelayLink[];
   adsb_source?: string;
   adsb_updated_at?: string | null;
   recent_alerts: AlertItem[];

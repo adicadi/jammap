@@ -9,6 +9,7 @@ import type {
   AircraftZone,
   Emitter,
   LiveAircraft,
+  LoraRelayLink,
   MapLayerVisibility,
   ScenarioName,
   SelectedEntity,
@@ -39,6 +40,7 @@ interface TacticalMap3DProps {
   emitters: Emitter[];
   aircraftLayer: AircraftZone[];
   liveAircraft: LiveAircraft[];
+  loraRelays?: LoraRelayLink[];
   adsbSource: string;
   selected: SelectedEntity;
   injectMode: ThreatType | null;
@@ -104,6 +106,7 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
   emitters,
   aircraftLayer,
   liveAircraft,
+  loraRelays = [],
   selected,
   injectMode,
   adsbOnly,
@@ -127,6 +130,7 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
   const aircraftMarkersRef = useRef<Array<{ marker: maplibregl.Marker; heading: number; svgWrap: HTMLElement }>>([]);
   const nodeMarkersRef = useRef<maplibregl.Marker[]>([]);
   const emitterMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const loraMarkersRef = useRef<maplibregl.Marker[]>([]);
 
   const injectModeRef = useRef(injectMode);
   const onMapInjectClickRef = useRef(onMapInjectClick);
@@ -194,6 +198,7 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
           'flight-ahead': { type: 'geojson', data: EMPTY_FC },
           'emitter-domes': { type: 'geojson', data: EMPTY_FC },
           'bearing-lines': { type: 'geojson', data: EMPTY_FC },
+          'lora-relays': { type: 'geojson', data: EMPTY_FC },
         },
         layers: [
           {
@@ -323,6 +328,18 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
               'line-opacity': 0.9,
             },
           },
+          // EU868 LoRa Mesh Multi-Hop Relay Paths
+          {
+            id: 'lora-relays-layer',
+            type: 'line',
+            source: 'lora-relays',
+            paint: {
+              'line-color': '#2dd4bf',
+              'line-width': 2.2,
+              'line-dasharray': [4, 3],
+              'line-opacity': 0.9,
+            },
+          },
         ],
       },
     });
@@ -388,6 +405,8 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
       nodeMarkersRef.current = [];
       emitterMarkersRef.current.forEach((m) => m.remove());
       emitterMarkersRef.current = [];
+      loraMarkersRef.current.forEach((m) => m.remove());
+      loraMarkersRef.current = [];
       loadedRef.current = false;
       map.remove();
       mapRef.current = null;
@@ -701,6 +720,46 @@ export const TacticalMap3D: React.FC<TacticalMap3DProps> = ({
     trailSrc?.setData({ type: 'FeatureCollection', features: trailFeatures });
     aheadSrc?.setData({ type: 'FeatureCollection', features: aheadFeatures });
   }, [aircraftLayer, liveAircraft, layers.aircraft, adsbOnly, flightTrailsRef, mapReady]);
+
+  // Update 3D EU868 LoRa Mesh Multi-Hop Relays
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const src = map.getSource('lora-relays') as maplibregl.GeoJSONSource | undefined;
+    loraMarkersRef.current.forEach((m) => m.remove());
+    loraMarkersRef.current = [];
+    if (!src) return;
+    if (adsbOnly || loraRelays.length === 0) {
+      src.setData(EMPTY_FC);
+      return;
+    }
+
+    const features: GeoJSON.Feature[] = [];
+    loraRelays.forEach((relay) => {
+      if (!relay.path || relay.path.length < 2) return;
+      features.push({
+        type: 'Feature',
+        properties: { id: relay.id },
+        geometry: {
+          type: 'LineString',
+          coordinates: relay.path.map((pt) => [pt[1], pt[0]]),
+        },
+      });
+      const gw = relay.path[relay.path.length - 1];
+      const el = document.createElement('div');
+      el.innerHTML =
+        `<div style="position:relative;">` +
+        `<div style="width:12px;height:12px;background:#090b0e;border:2px solid #2dd4bf;transform:rotate(45deg);"></div>` +
+        `<div style="position:absolute;left:16px;top:-4px;white-space:nowrap;font-family:var(--font-mono);font-size:10px;color:#2dd4bf;background:rgba(9,11,14,0.9);border:1px solid rgba(45,212,191,0.45);padding:1px 5px;border-radius:4px;">${relay.gateway_id} · ${relay.payload_bytes}B</div>` +
+        `</div>`;
+      el.title = `LoRa EU868 ${relay.frequency_mhz} MHz SF${relay.spreading_factor} · ${relay.device_id} → ${relay.gateway_id} (${relay.hop_count} hops, ${relay.payload_bytes} B, RSSI ${relay.rssi_dbm} dBm)`;
+      const m = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([gw[1], gw[0]])
+        .addTo(map);
+      loraMarkersRef.current.push(m);
+    });
+    src.setData({ type: 'FeatureCollection', features });
+  }, [loraRelays, adsbOnly, mapReady]);
 
   // Update 3D Surface Sensor Nodes
   useEffect(() => {
